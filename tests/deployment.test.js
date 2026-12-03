@@ -147,6 +147,14 @@ test('removeExclusions: оба сервера с корнем; блок в од�
   assert.throws(() => removeExclusions(BROKEN, ['.claude']), DeploymentError);
 });
 
+test('removeExclusions: .claude и .kit одним вызовом (с 4.0.0) - обе строки уходят, .kit/scripts и прочие подпапки остаются', () => {
+  const src = addExclusions(NO_BLOCK, ['.idea', '.claude', '.kit', '.kit/visual', '.kitx']).xml;
+  assert.deepEqual(readDeployment(src).servers[0].excluded, ['.idea', '.claude', '.kit', '.kitx'], '.kit/visual внутри .kit - не дописан');
+  const r = removeExclusions(src.replace('$PROJECT_DIR$/.kitx"', '$PROJECT_DIR$/.kit/scripts"'), ['.claude', '.kit']);
+  assert.deepEqual(r.removed, { ftp: ['.claude', '.kit'] });
+  assert.deepEqual(readDeployment(r.xml).servers[0].excluded, ['.idea', '.kit/scripts']);
+});
+
 test('addExclusions: обрезанный файл или сервер без </mappings> — DeploymentError, ничего не пишется', () => {
   assert.throws(() => addExclusions(BROKEN, MUST), (e) => e instanceof DeploymentError && /«ftp»/.test(e.message) && /<\/paths>/.test(e.message));
   const noMappings = NO_BLOCK.replace(/<mappings>[\s\S]*<\/mappings>/, '<mapping deploy="/" local="$PROJECT_DIR$" web="/" />');

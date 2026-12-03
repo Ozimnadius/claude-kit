@@ -67,12 +67,9 @@ function serverEnv(params) {
   return /^дев$/i.test(String(params.get('Окружение', '')).trim()) ? 'дев' : 'прод';
 }
 
-// «Документы на сервере: да» (с 2.6.0): из .claude на сервер уезжают только эти имена — автозаливкой PhpStorm
-// (phpstorm-exclude.js). Снимки visual внутри docs — нет. Заливка по SSH (ssh-deploy.js --docs) с 4.0.0 - по CLAUDE_KEEP и KIT_LOCAL.
-const DOCS_KEEP = ['docs', 'CLAUDE.md', '.htaccess'];
-
 // «Документы на сервере: да» (с 4.0.0): из .claude на сервер уезжают только эти имена, из папки kit - всё, кроме KIT_LOCAL
-// (проектные скрипты /kit:server, снимки visual, входящие ответы, отметка /kit:sync - только локально).
+// (проектные скрипты /kit:server, снимки visual, входящие ответы, отметка /kit:sync - только локально). Так и для
+// автозаливки PhpStorm (phpstorm-exclude.js), и для ssh-deploy.js --docs.
 const CLAUDE_KEEP = ['CLAUDE.md', '.htaccess'];
 const KIT_LOCAL = ['scripts', 'visual', 'inbox.jsonl', 'prod.json'];
 
@@ -97,4 +94,4 @@ function isDocOnServer(rel, info) {
 const KIT_LIMIT_HINT = 'Если это ограничение kit мешает задаче и штатного пути нет — не обходи его молча: опиши проблему пользователю '
   + 'и дай готовый промт для отдельной сессии в репозитории claude-kit.';
 
-module.exports = { KIT_DIR, JOURNAL_DEFAULTS, readStdinJson, resolveProjectDir, kitInfo, serverEnv, DOCS_KEEP, CLAUDE_KEEP, KIT_LOCAL, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };
+module.exports = { KIT_DIR, JOURNAL_DEFAULTS, readStdinJson, resolveProjectDir, kitInfo, serverEnv, CLAUDE_KEEP, KIT_LOCAL, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };

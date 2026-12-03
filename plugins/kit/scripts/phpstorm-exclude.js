@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 // Исключения PhpStorm (Settings → Deployment → сервер → Excluded Paths) в .idea/deployment.xml:
-// .idea, .git, .claude, простые пути из «Не выкладывать» и служебные папки superpowers — у каждого сервера,
+// .idea, .git, .claude, .kit, простые пути из «Не выкладывать» и служебные папки superpowers — у каждого сервера,
 // сопоставленного с корнем проекта. Только добавляет. Внешний процесс: защита путей Claude Code его не касается.
-// «Документы на сервере: да» — из .claude на сервер уезжают docs, CLAUDE.md и .htaccess: исключение .claude
-// убирается (единственное удаление), остальное в ней исключается поимённо; нет .claude/.htaccess — создаётся.
+// «Документы на сервере: да» (с 4.0.0) - на сервер уезжают .kit без служебного (KIT_LOCAL), из .claude - CLAUDE.md и .htaccess:
+// исключения .claude и .kit убираются (единственное удаление), остальное в .claude и служебное .kit исключается поимённо;
+// нет .claude/.htaccess или .kit/.htaccess - создаются из шаблона до записи deployment.xml.
 // При «Выкладка: Claude по SSH» — как при «нет»: PhpStorm не заливает, документы везёт ssh-deploy.js --docs.
 //   node phpstorm-exclude.js --hook                   хук SessionStart: только в kit-проекте; JSON { systemMessage,
 //                                                     hookSpecificOutput.additionalContext } — если что-то добавлено или не вышло
@@ -13,28 +14,30 @@
 // Из git worktree Claude Code (<проект>/.claude/worktrees/<имя>) работает с основной папкой: её .idea и параметры.
 const fs = require('fs');
 const path = require('path');
-const { readStdinJson, resolveProjectDir, kitInfo, DOCS_KEEP, docsOnServer } = require('./lib/project');
+const { readStdinJson, resolveProjectDir, kitInfo, KIT_DIR, CLAUDE_KEEP, KIT_LOCAL, docsOnServer, isDocOnServer } = require('./lib/project');
 const { splitList } = require('./lib/params');
 const { DeploymentError, readDeployment, isExcluded, addExclusions, removeExclusions } = require('./lib/deployment');
 const { isSsh } = require('./lib/deploy');
 const { writeFilesAtomic } = require('./lib/atomic');
 
-const MUST = ['.idea', '.git', '.claude'];
+const MUST = ['.idea', '.git', '.claude', KIT_DIR];
+// «Документы на сервере: да» - эти исключения убираются: папки открываются для автозаливки.
+const OPENS = ['.claude', KIT_DIR];
 const RELOAD = 'Если PhpStorm открыт и не подхватил — File → Reload All from Disk.';
-// «Документы на сервере: да»: что из .claude уезжает; worktrees, settings.json (установка плагина на проект посреди
-// /kit:project-init), settings.local.json, скиллы (bitrix-skills.js) и рабочие файлы kit (kit-inbox.jsonl, отметка /kit:sync
-// kit-prod.json) исключаются заранее — они появляются посреди сессии, а хук увидит их только на следующем старте.
-const KEEP = DOCS_KEEP;
-const EARLY = ['.claude/worktrees', '.claude/settings.json', '.claude/settings.local.json', '.claude/skills', '.claude/kit-inbox.jsonl', '.claude/kit-prod.json'];
+// «Документы на сервере: да»: из .claude уезжает только CLAUDE_KEEP; worktrees, settings.json (установка плагина на проект
+// посреди /kit:project-init), settings.local.json и скиллы (bitrix-skills.js) исключаются заранее - они появляются посреди
+// сессии, а хук увидит их только на следующем старте. Служебное .kit (KIT_LOCAL) исключается всегда, есть оно или нет.
+const EARLY = ['.claude/worktrees', '.claude/settings.json', '.claude/settings.local.json', '.claude/skills'];
+const KIT_EARLY = KIT_LOCAL.map((n) => `${KIT_DIR}/${n}`);
 // Служебные папки superpowers (визуальный помощник, git worktree, спеки и планы по умолчанию) — тоже заранее:
 // появляются посреди сессии. specs и .specify не исключаем — так может называться папка сайта.
 const TOOLS = ['.superpowers', '.worktrees', 'docs/superpowers'];
 const DENY = path.join(__dirname, '..', 'skills', 'project-init', 'templates', 'htaccess-deny');
-const OPEN_NOTE = 'На сервер уезжают .claude/docs, .claude/CLAUDE.md и .claude/.htaccess (параметр «Документы на сервере: да») — '
-  + 'после заливки проверьте снаружи, что /.claude/ закрыта (check-closed).';
+const OPEN_NOTE = 'На сервер уезжают .kit (без scripts, visual, inbox.jsonl, prod.json), .claude/CLAUDE.md и .claude/.htaccess (параметр «Документы на сервере: да») - '
+  + 'после заливки проверьте снаружи, что /.kit/ и /.claude/ закрыты (check-closed).';
 
 // Документы открыты для PhpStorm: «Документы на сервере: да» и не «Claude по SSH» — в этом режиме PhpStorm не заливает,
-// .claude для него закрыта при любом значении параметра, документы везёт ssh-deploy.js --docs (с 2.18.0).
+// .claude и .kit для него закрыты при любом значении параметра, документы везёт ssh-deploy.js --docs (с 2.18.0).
 const docsOpen = (info) => docsOnServer(info.params) && !isSsh(info);
 
 // Простой путь от корня проекта: без масок, без «(кроме …)», не абсолютный и не наружу — иначе null.
@@ -59,27 +62,31 @@ function claudeRest(dir) {
   } catch (e) {
     // нет папки — исключать нечего
   }
-  const keep = new Set(KEEP.map((k) => k.toLowerCase()));
+  const keep = new Set(CLAUDE_KEEP.map((k) => k.toLowerCase()));
   return names.filter((n) => !keep.has(n.toLowerCase())).sort().map((n) => `.claude/${n}`);
 }
 
+const isOpens = (p) => OPENS.some((o) => o.toLowerCase() === p.toLowerCase());
+
 function required(info, also) {
   const open = docsOpen(info);
-  const list = open ? ['.idea', '.git', ...claudeRest(info.dir), ...EARLY, info.visualRel] : [...MUST];
+  const list = open ? ['.idea', '.git', ...claudeRest(info.dir), ...EARLY, ...KIT_EARLY, info.visualRel] : [...MUST];
   for (const item of [...info.params.list('Не выкладывать'), ...also, ...TOOLS]) list.push(item);
-  // .claude в «Не выкладывать» — для ручной выкладки; в Excluded Paths при «да» она не возвращается.
-  return list.map(plainPath).filter((p) => p && !(open && p.toLowerCase() === '.claude'));
+  // .claude и .kit в «Не выкладывать» — для ручной выкладки; в Excluded Paths при «да» они не возвращаются.
+  return list.map(plainPath).filter((p) => p && !(open && isOpens(p)));
 }
 
 // «Exclude items by name» PhpStorm: маски (* и ?) по имени файла или папки на любой глубине.
 const maskRe = (mask) => new RegExp('^' + mask.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
 
 // Маски, которые не пустят документы на сервер, — строка-предупреждение или null. Список kit не меняет: он общий для проекта.
-function blockedByName(names) {
-  const targets = ['.claude', ...KEEP];
-  const masks = names.filter((m) => targets.some((n) => maskRe(m).test(n)));
+// Цели - [имя, путь от корня]: обе папки, CLAUDE.md, оба .htaccess и журнал (если он в документах на сервере).
+function blockedByName(names, info) {
+  const targets = [['.claude', '.claude'], [KIT_DIR, KIT_DIR], ...CLAUDE_KEEP.map((n) => [n, `.claude/${n}`]), ['.htaccess', info.htaccessRel]];
+  if (isDocOnServer(info.journalRel, info)) targets.push([path.posix.basename(info.journalRel), info.journalRel]);
+  const masks = names.filter((m) => targets.some(([n]) => maskRe(m).test(n)));
   if (!masks.length) return null;
-  const hit = targets.filter((n) => masks.some((m) => maskRe(m).test(n))).map((n) => (n === '.claude' ? n : `.claude/${n}`));
+  const hit = targets.filter(([n]) => masks.some((m) => maskRe(m).test(n))).map(([, rel]) => rel);
   return `[kit] Документы на сервер не уедут: в «Exclude items by name» PhpStorm (Settings → Build, Execution, Deployment → Deployment → Options) есть ${masks.join(', ')} — `
     + `из-за них не уезжают ${hit.join(', ')}. Уберите эти имена руками: список общий для всего проекта, kit его не меняет.`;
 }
@@ -96,7 +103,7 @@ function writeAtomic(file, text) {
 function inPlace(file, info, also, open) {
   try {
     const xml = fs.readFileSync(file, 'utf8');
-    const rem = open ? removeExclusions(xml, ['.claude']) : { xml, removed: {} };
+    const rem = open ? removeExclusions(xml, OPENS) : { xml, removed: {} };
     return !Object.keys(rem.removed).length && !Object.keys(addExclusions(rem.xml, required(info, also)).added).length;
   } catch (e) {
     return false; // не прочитан или не разобран — считаем, что не на месте
@@ -116,13 +123,13 @@ function run(start, { hook = false, check = false, also = [] } = {}) {
   const open = docsOpen(info);
   const deployment = readDeployment(xml);
   const live = open && deployment.servers.some((s) => s.root);
-  const notes = live ? [blockedByName(deployment.names)].filter(Boolean) : [];
-  const deny = path.join(dir, '.claude', '.htaccess');
-  const needDeny = live && !fs.existsSync(deny);
+  const notes = live ? [blockedByName(deployment.names, info)].filter(Boolean) : [];
+  // .htaccess обеих папок, которых нет на диске (пути от корня проекта).
+  const needDeny = live ? ['.claude/.htaccess', info.htaccessRel].filter((rel) => !fs.existsSync(path.join(dir, rel))) : [];
   let res;
   let rem = { xml, removed: {} };
   try {
-    if (open) rem = removeExclusions(xml, ['.claude']);
+    if (open) rem = removeExclusions(xml, OPENS);
     res = addExclusions(rem.xml, required(info, also));
   } catch (e) {
     if (!(e instanceof DeploymentError)) throw e;
@@ -130,22 +137,24 @@ function run(start, { hook = false, check = false, also = [] } = {}) {
   }
   const added = Object.keys(res.added).length > 0;
   const removed = Object.keys(rem.removed).length > 0;
-  if (!added && !removed && !needDeny) {
+  if (!added && !removed && !needDeny.length) {
     const roots = deployment.servers.filter((s) => s.root).map((s) => s.name);
     return { code: 0, lines: hook ? notes : [roots.length ? `Исключения PhpStorm на месте: ${roots.join(', ')}.` : 'Серверов, сопоставленных с корнем проекта, нет — исключать нечего.', ...notes] };
   }
   if (check) {
-    const parts = [needDeny && 'нет .claude/.htaccess', removed && `убрать — ${listOf(rem.removed)}`, added && `не хватает — ${listOf(res.added)}`];
+    const parts = [needDeny.length && `нет ${needDeny.join(', ')}`, removed && `убрать — ${listOf(rem.removed)}`, added && `не хватает — ${listOf(res.added)}`];
     return { code: 1, lines: [`Исключения PhpStorm: ${parts.filter(Boolean).join('; ')}.`, ...notes] };
   }
   const done = [];
-  if (needDeny) {
-    // .htaccess — раньше, чем .claude откроется для выкладки; не вышло — deployment.xml не трогаем.
+  for (const rel of needDeny) {
+    // .htaccess — раньше, чем .claude и .kit откроются для выкладки; не вышло — deployment.xml не трогаем.
     try {
+      const deny = path.join(dir, rel);
+      fs.mkdirSync(path.dirname(deny), { recursive: true });
       fs.writeFileSync(deny, fs.readFileSync(DENY), { flag: 'wx' });
-      done.push('создан .claude/.htaccess (Require all denied)');
+      done.push(`создан ${rel} (Require all denied)`);
     } catch (e) {
-      return { code: 2, lines: [`[kit] Исключения PhpStorm: не удалось создать .claude/.htaccess (${e.code || e.message}) — .claude не открыта для выкладки; создайте файл руками (Require all denied).`, ...notes] };
+      return { code: 2, lines: [`[kit] Исключения PhpStorm: не удалось создать ${rel} (${e.code || e.message}) — .claude и .kit не открыты для выкладки; создайте файл руками (Require all denied).`, ...notes] };
     }
   }
   if (!added && !removed) return { code: 0, lines: [`[kit] Исключения PhpStorm: ${done.join('; ')}.`, ...notes] };
@@ -170,7 +179,7 @@ function run(start, { hook = false, check = false, also = [] } = {}) {
     return s && list.every((p) => isExcluded(s.excluded, p));
   }) && Object.keys(rem.removed).every((name) => {
     const s = back.find((x) => x.name === name);
-    return s && !s.excluded.some((e) => e.toLowerCase() === '.claude');
+    return s && !s.excluded.some(isOpens);
   });
   if (!ok) {
     let restored = true;

@@ -37,24 +37,35 @@ ${always ? '    <option name="myAutoUpload" value="ALWAYS" />\n' : ''}  </compon
 `;
 }
 const project = (xml) => makeProject(xml === undefined ? {} : { '.idea/deployment.xml': xml });
-const NO_WARN = makeParams({ 'не выкладывать': '.idea, .git, .claude, docs' });
+const NO_WARN = makeParams({ 'не выкладывать': '.idea, .git, .claude, .kit, docs' });
 
-const VIS = '.claude/docs/visual';
+const VIS = '.kit/visual';
 
-test('checkDeploy: Always, а папка снимков не исключена ни сама, ни через предка — код 4 с путём и подсказкой', () => {
-  const dir = project(deployment({ excluded: ['.idea', '.git', '.claude/scripts', 'docs/visual'], other: ['.claude'] }));
+test('checkDeploy: Always, а папка снимков не исключена ни сама, ни через предка — код 4 с путём и подсказкой про .kit', () => {
+  const dir = project(deployment({ excluded: ['.idea', '.git', '.claude', 'docs/visual'], other: ['.kit'] }));
   assert.throws(() => checkDeploy(dir, NO_WARN, VIS), (e) => e.code === 4 && /«ftp»/.test(e.message) && /Excluded Paths/.test(e.message)
-    && e.message.includes('.claude/docs/visual не исключён') && e.message.includes('phpstorm-exclude.js'));
+    && e.message.includes('.kit/visual не исключён') && e.message.includes('phpstorm-exclude.js')
+    && e.message.includes('локальный путь .kit (или .kit/visual)'));
 });
 
-test('checkDeploy: исключены .claude, .claude/docs или сама папка; старая раскладка — docs; On explicit save; нет .idea — можно', () => {
-  for (const excluded of [['.claude'], ['.claude/docs'], ['.claude/docs/visual']]) {
+test('checkDeploy: исключены .kit или сама папка; своя папка документов — docs; On explicit save; нет .idea — можно', () => {
+  for (const excluded of [['.kit'], ['.kit/visual']]) {
     assert.deepEqual(checkDeploy(project(deployment({ excluded })), NO_WARN, VIS), [], excluded[0]);
   }
   assert.deepEqual(checkDeploy(project(deployment({ excluded: ['docs'] })), NO_WARN, 'docs/visual'), []);
   assert.deepEqual(checkDeploy(project(deployment({ always: false, excluded: [] })), NO_WARN, VIS), []);
   assert.deepEqual(checkDeploy(project(), NO_WARN, VIS), []);
-  assert.throws(() => checkDeploy(project(deployment({ excluded: ['docs'] })), NO_WARN, VIS), (e) => e.code === 4, 'docs не закрывает .claude/docs/visual');
+  assert.throws(() => checkDeploy(project(deployment({ excluded: ['.claude'] })), NO_WARN, VIS), (e) => e.code === 4, '.claude не закрывает .kit/visual');
+  assert.throws(() => checkDeploy(project(deployment({ excluded: [] })), NO_WARN, 'docs/visual'),
+    (e) => e.code === 4 && e.message.includes('локальный путь docs/visual') && !e.message.includes('.kit'), 'снимки вне .kit - подсказка без .kit');
+});
+
+test('visual guard: .kit в «Не выкладывать» - снимки считаются исключёнными, предупреждения нет; без .kit - предупреждение про .kit', () => {
+  const dir = project();
+  assert.deepEqual(checkDeploy(dir, makeParams({ 'не выкладывать': '.idea, .git, .kit' }), VIS), []);
+  const w = checkDeploy(dir, makeParams({ 'не выкладывать': '.idea, .git, .claude' }), VIS);
+  assert.equal(w.length, 1);
+  assert.ok(w[0].includes('допишите .kit (или .kit/visual)'), w[0]);
 });
 
 test('checkDeploy: сервер по умолчанию сопоставлен с подпапкой (dist) — папку снимков он не заливает, кода 4 нет', () => {
@@ -64,11 +75,11 @@ test('checkDeploy: сервер по умолчанию сопоставлен �
 
 test('checkDeploy: папки снимков нет в «Не выкладывать» — предупреждение; вне kit-проекта — тихо', () => {
   const dir = project();
-  const w = checkDeploy(dir, makeParams({ 'не выкладывать': '.idea, .git, .claude/scripts' }), VIS);
+  const w = checkDeploy(dir, makeParams({ 'не выкладывать': '.idea, .git, .kit/scripts' }), VIS);
   assert.equal(w.length, 1);
   assert.match(w[0], /Не выкладывать/);
-  assert.ok(w[0].includes('.claude/docs/visual'));
-  assert.deepEqual(checkDeploy(dir, makeParams({ 'не выкладывать': '.idea, .claude' }), VIS), []);
+  assert.ok(w[0].includes('.kit/visual'));
+  assert.deepEqual(checkDeploy(dir, makeParams({ 'не выкладывать': '.idea, .kit' }), VIS), []);
   assert.deepEqual(checkDeploy(dir, makeParams({ 'не выкладывать': '.idea, docs' }), 'docs/visual'), []);
   assert.deepEqual(checkDeploy(dir, makeParams(null), VIS), []);
 });

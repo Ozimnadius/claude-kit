@@ -123,22 +123,22 @@ test('check-closed: по умолчанию запросы идут по одн�
   }
 });
 
-test('check-closed: новая раскладка — .claude в «Не выкладывать» всё равно проверяется, снимки visual не обходятся', async () => {
+test('check-closed без --dirs проверяет .claude и .kit (даже в «Не выкладывать»), снимки .kit/visual пропускает', async () => {
   const { server, url, seen } = await serve((req, res) => {
     res.statusCode = 404;
     res.end();
   });
   const dir = makeProject({
-    '.claude/CLAUDE.md': paramsMd({ 'Не выкладывать': '.idea, .git, .claude, .claude/scripts' }),
-    '.claude/docs/progress.md': '# журнал',
-    '.claude/docs/work/plan.md': 'план',
-    '.claude/docs/visual/before/guest/desktop/home.png': 'x',
-    '.claude/scripts/01-x.php': 'x',
+    '.claude/CLAUDE.md': paramsMd({ 'Не выкладывать': '.idea, .git, .claude, .kit, .kit/scripts' }),
+    '.kit/progress.md': '# журнал',
+    '.kit/work/plan.md': 'план',
+    '.kit/visual/before/guest/desktop/home.png': 'x',
+    '.kit/scripts/01-x.php': 'x',
   });
   try {
     const r = await runScriptAsync('check-closed.js', { args: [url], cwd: dir });
     assert.equal(r.code, 0, r.stdout);
-    for (const p of ['/.claude/', '/.claude/docs/progress.md', '/.claude/docs/work/plan.md']) assert.ok(seen.includes(p), p + ' ∉ ' + seen.join(', '));
+    for (const p of ['/.claude/', '/.claude/CLAUDE.md', '/.kit/', '/.kit/progress.md', '/.kit/work/plan.md']) assert.ok(seen.includes(p), p + ' ∉ ' + seen.join(', '));
     assert.ok(!seen.some((p) => p.includes('visual')), seen.join(', '));
     assert.ok(!seen.some((p) => p.includes('scripts')), 'подпапка из «Не выкладывать» — пропускается: ' + seen.join(', '));
     assert.ok(!seen.some((p) => p.startsWith('/docs')), 'docs/ нет на диске — не запрашивается');
