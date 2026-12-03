@@ -115,6 +115,43 @@ test('Сейчас: этап с прежней датой и последним 
   assert.ok(now.includes('- **Блокеры и открытые вопросы:** новые блокеры'), 'без BLOCKERS — прежний текст: ' + now);
 });
 
+for (const status of ['⏸', '❌']) {
+  test(`Сейчас: ${status} и NEXT — → этап закрыт, следующего шага нет (52.2)`, () => {
+    const dir = project();
+    const r = run(dir, blocks({ STEP: '36.3', STATUS: status, SUMMARY: 'третий отложен', NEXT: '—' }));
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    const now = getSection(read(dir, J), 'Сейчас');
+    assert.ok(now.includes('- **Этап:** 36 — облегчение kit — закрыт 2026-10-20'), now);
+    assert.ok(now.includes('- **Следующий шаг:** нет — этап закрыт'), now);
+  });
+
+  test(`Сейчас: ${status} и NEXT на другой шаг → следующий шаг — NEXT, этап с последним шагом (52.2)`, () => {
+    const dir = project();
+    run(dir, blocks({ STEP: '36.3', STATUS: status, SUMMARY: 'третий отложен', NEXT: '36.4 — четвёртый' }));
+    const now = getSection(read(dir, J), 'Сейчас');
+    assert.ok(now.includes('- **Этап:** 36 — облегчение kit (начат 2026-10-16); последний шаг 36.3 — третий отложен'), now);
+    assert.ok(now.includes('- **Следующий шаг:** 36.4 — четвёртый'), now);
+  });
+}
+
+test('Сейчас: ⏸ и NEXT на первый шаг следующего этапа (37.1) → следующий шаг 37.1, этап не закрыт (52.2)', () => {
+  const dir = project();
+  run(dir, blocks({ STEP: '36.3', STATUS: '⏸', SUMMARY: 'третий отложен', NEXT: '37.1 — новый этап' }));
+  const now = getSection(read(dir, J), 'Сейчас');
+  assert.ok(now.includes('- **Этап:** 36 — облегчение kit (начат 2026-10-16); последний шаг 36.3 — третий отложен'), now);
+  assert.ok(now.includes('- **Следующий шаг:** 37.1 — новый этап'), now);
+  assert.ok(!now.includes('закрыт'), now);
+});
+
+test('Сейчас: ⏳ и ⏸ с NEXT на тот же шаг — «Сейчас» не меняется (52.2)', () => {
+  const dir = project();
+  const before = getSection(read(dir, J), 'Сейчас');
+  run(dir, blocks({ STEP: '36.3', STATUS: '⏳', SUMMARY: 'третий в работе', NEXT: '36.3 — продолжить третий' }));
+  assert.equal(getSection(read(dir, J), 'Сейчас'), before);
+  run(dir, blocks({ STEP: '36.3', STATUS: '⏸', SUMMARY: 'третий ждёт ответа', NEXT: '36.3 — продолжить третий' }));
+  assert.equal(getSection(read(dir, J), 'Сейчас'), before);
+});
+
 test('STAGE 37: раздел «## Этап 37 — …» в конце журнала и «| 37 | … | ниже |» в оглавлении; «Сейчас» — новый этап с сегодняшней датой', () => {
   const dir = project();
   const r = run(dir, blocks({ STEP: '37.1', STATUS: '✅', SUMMARY: 'начало', CHECK: 'ок', NEXT: '37.2 — дальше', STAGE: '37 — новый этап' }));

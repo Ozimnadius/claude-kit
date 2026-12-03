@@ -425,12 +425,15 @@ function setNowItem(lines, label, text) {
 // Напоминания сверки «на следующий этап (сверка этапа N): …» — сверка дописывает их в конец «Блокеров».
 const REMINDERS = /(^|;\s*)на следующий этап \(сверка этапа \d+\):.*$/;
 
-// «Сейчас» — снимок: «Этап» и «Следующий шаг» переписываются при ✅, «Блокеры» — текстом BLOCKERS, сверка дописывает пункт.
-// Начат новый этап (STAGE создал раздел) — прежние напоминания сверки из «Блокеров» убираются: их этап начался.
+// «Сейчас» — снимок: «Этап» и «Следующий шаг» переписываются при ✅, при закрытии этапа (NEXT «—», ID вида N.M) любым
+// статусом и при ⏸/❌ с NEXT на другой шаг; ⏳ и NEXT на тот же шаг — не трогаются. «Блокеры» — текстом BLOCKERS, сверка
+// дописывает пункт. Начат новый этап (STAGE создал раздел) — прежние напоминания сверки из «Блокеров» убираются: их этап начался.
 function updateNow(ctx, n, stage, created) {
   const { J, b, today } = ctx;
   if (!nowSection(J.lines)) throw new JournalError('в журнале нет раздела «Сейчас»');
-  if (b.STATUS === '✅') {
+  const closed = b.NEXT === '—' && /^\d+\.\d+/.test(b.STEP);
+  const moved = (b.STATUS === '⏸' || b.STATUS === '❌') && b.NEXT.split(' ')[0] !== b.STEP;
+  if (b.STATUS === '✅' || closed || moved) {
     const nowN = stage ? stage.n : n;
     const sec = findSection(J.lines, stageTest(nowN));
     const name = sec ? sec.title.replace(/^Этап\s+\d+\s*(—\s*)?/, '').trim() : '';
@@ -438,7 +441,6 @@ function updateNow(ctx, n, stage, created) {
     const prev = nowItem(J.lines, 'Этап');
     const pm = prev ? /^(\d+)\b.*?\(начат (\d{4}-\d{2}-\d{2})\)/.exec(prev.text) : null;
     const date = pm && Number(pm[1]) === nowN ? pm[2] : created ? today : null;
-    const closed = b.NEXT === '—' && /^\d+\.\d+/.test(b.STEP);
     setNowItem(J.lines, 'Этап', closed ? `${title} — закрыт ${today}` : `${title}${date ? ` (начат ${date})` : ''}; последний шаг ${b.STEP} — ${b.SUMMARY}`);
     setNowItem(J.lines, 'Следующий шаг', b.NEXT === '—' ? 'нет — этап закрыт' : b.NEXT);
   }
