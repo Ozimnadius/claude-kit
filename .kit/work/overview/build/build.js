@@ -3,7 +3,7 @@
 //   ../overview.html  страница с навигацией (открывать в браузере)
 //   ../img/*.svg      схемы отдельными файлами — для Markdown
 //   ../overview.md    Markdown для GitHub
-// Запуск из корня репозитория: node .claude/docs/work/overview/build/build.js [--artifact <файл>]
+// Запуск из корня репозитория: node .kit/work/overview/build/build.js [--artifact <файл>]
 // --artifact — ещё и вариант страницы без <html>/<head> для публикации артефактом Claude.
 const fs = require('fs');
 const path = require('path');
@@ -119,7 +119,7 @@ const toc = [
 
 const lede = 'Плагин Claude Code, который ведёт проект по шагам: журнал с решениями и проверками, один коммит на проверенный шаг, выкладка, работа на сервере, снимки «до/после» и отчёт заказчику. Внутри — общий каркас для любых проектов и модуль для сайтов на 1С-Битрикс.';
 const gate = '<b>Главное условие.</b> Плагин включается только в kit-проекте — там, где в <code>.claude/CLAUDE.md</code> есть раздел «Параметры для агентов» или лежит журнал <code>.kit/progress.md</code>. В остальных папках хуки молчат. Проект старого формата (журнал в <code>.claude/docs</code> или <code>docs/</code>, одним файлом, старые значения параметров) хук находит при старте и предлагает <code>/kit:project-init</code> - переезд на формат kit 4.0. Ошибка внутри хука сессию не ломает: любой сбой — тихий выход с кодом 0.';
-const footer = 'Собрано по исходникам <code>plugins/kit</code> версии 4.0.0 (скиллы, хуки и скрипты), 3 декабря 2026. Пересборка страницы, схем и Markdown: <code>node .claude/docs/work/overview/build/build.js</code> из корня репозитория.';
+const footer = 'Собрано по исходникам <code>plugins/kit</code> версии 4.0.0 (скиллы, хуки и скрипты), 3 декабря 2026. Пересборка страницы, схем и Markdown: <code>node .kit/work/overview/build/build.js</code> из корня репозитория.';
 
 // Основной текст. fig(ключ, подпись) — схема: на странице — встроенный SVG, в Markdown — картинка из img/.
 const main = (fig) => `
@@ -681,7 +681,7 @@ const h2 = Object.fromEntries([...mainMd.matchAll(/<section id="([^"]+)">\s*<h2>
 
 const md = `# Как устроен kit
 
-<!-- Файл собирается командой node .claude/docs/work/overview/build/build.js — правьте build.js и diagrams.js, а не этот файл. -->
+<!-- Файл собирается командой node .kit/work/overview/build/build.js — правьте build.js и diagrams.js, а не этот файл. -->
 
 ${lede}
 

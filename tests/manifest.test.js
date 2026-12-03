@@ -23,7 +23,7 @@ test('мажорный выпуск: в README раздел «Переход н�
   const major = readJson('plugins/kit/.claude-plugin/plugin.json').version.split('.')[0];
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.match(readme, new RegExp('^## Переход (с \\S+ )?на ' + major + '\\.0', 'm'), 'README: раздел о переходе на ' + major + '.0');
-  const overview = fs.readFileSync(path.join(ROOT, '.claude', 'docs', 'work', 'overview', 'overview.md'), 'utf8');
+  const overview = fs.readFileSync(path.join(ROOT, '.kit', 'work', 'overview', 'overview.md'), 'utf8');
   assert.match(overview, new RegExp('`plugins/kit` версии ' + major + '\\.\\d+\\.\\d+'), 'обзор пересобран по версии ' + major + '.x');
   for (const gone of ['docs-keeper', '/kit:why', '/kit:deploy-list', 'deploy-list.js']) assert.ok(!overview.includes(gone), 'в обзоре осталось: ' + gone);
 });
