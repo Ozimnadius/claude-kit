@@ -6,6 +6,7 @@ const path = require('path');
 const { gitRepo, git, writeFiles, runScript, runScriptAsync, tmpDir, findSh, shPath } = require('./helpers');
 const { paramsMd } = require('./fixtures');
 const { parseArgs, safePath, buildScript, parseResult } = require('../plugins/kit/scripts/ssh-deploy');
+const { docsDirs } = require('../plugins/kit/scripts/lib/deploy');
 const { isDocOnServer } = require('../plugins/kit/scripts/lib/project');
 
 const FAKE = path.join(__dirname, 'fake-ssh.js');
@@ -378,7 +379,7 @@ test('--docs --go через локальный sh: документы запи�
   assert.equal(again.code, 0, again.stdout + again.stderr);
 });
 
-test('--docs --go после переезда на kit 4.0 через локальный sh: документы .kit залиты, старые копии .claude/docs удалены; снимки, правила, скрипты и сайт на сервере не тронуты', { skip: !SH }, async () => {
+test('--docs --go --base <коммит до переезда> на kit 4.0 через локальный sh: документы .kit залиты, старые копии .claude/docs удалены, опустевшая папка убрана; снимки, правила, скрипты и сайт на сервере не тронуты; повтор - «уже не было»', { skip: !SH }, async () => {
   const server = tmpDir('kit-server-');
   // на сервере - заливка документов kit 3.x, снимок visual, проектный скрипт и сайт
   writeFiles(server, {
@@ -393,6 +394,7 @@ test('--docs --go после переезда на kit 4.0 через локал
     '.claude/scripts/01-x.php': '<?php', 'a.php': '1', 'b.php': 'сайт',
   });
   // переезд, как kit-migrate.js: git mv по одному, .kit/.htaccess - новый; в том же диапазоне шаг удалил b.php
+  const before = git(dir, 'rev-parse', 'HEAD').trim();
   fs.mkdirSync(path.join(dir, '.kit', 'work'), { recursive: true });
   fs.mkdirSync(path.join(dir, '.kit', 'scripts'), { recursive: true });
   for (const [from, to] of [['.claude/docs/progress.md', '.kit/progress.md'], ['.claude/docs/work/plan-a.md', '.kit/work/plan-a.md'],
@@ -400,7 +402,8 @@ test('--docs --go после переезда на kit 4.0 через локал
   writeFiles(dir, { '.kit/.htaccess': 'Require all denied\n' });
   git(dir, 'rm', '-q', 'b.php');
   git(dir, 'commit', '-q', '-m', '51.10: переезд на kit 4.0');
-  const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
+  const args = ['--docs', '--go', '--base', before];
+  const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args, env: env() });
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /Документы — залить \(4\):\n  \.claude\/\.htaccess\n  \.kit\/\.htaccess\n  \.kit\/progress\.md\n  \.kit\/work\/plan-a\.md\n/);
   assert.match(r.stdout, /Документы — удалить \(2\):\n  \.claude\/docs\/progress\.md\n  \.claude\/docs\/work\/plan-a\.md\n/);
@@ -409,14 +412,102 @@ test('--docs --go после переезда на kit 4.0 через локал
   assert.equal(fs.readFileSync(path.join(server, '.kit', '.htaccess'), 'utf8'), 'Require all denied\n');
   assert.equal(fs.readFileSync(path.join(server, '.kit', 'work', 'plan-a.md'), 'utf8'), 'план');
   assert.ok(!fs.existsSync(path.join(server, '.claude', 'docs', 'progress.md')));
-  assert.ok(!fs.existsSync(path.join(server, '.claude', 'docs', 'work', 'plan-a.md')));
+  assert.ok(!fs.existsSync(path.join(server, '.claude', 'docs', 'work')), 'опустевшая папка старых документов убрана');
   assert.ok(!fs.existsSync(path.join(server, '.kit', 'scripts')), 'проектные скрипты .kit не уезжают');
   assert.equal(fs.readFileSync(path.join(server, '.claude', 'docs', 'visual', 'before', 'home.png'), 'utf8'), 'снимок');
   assert.equal(fs.readFileSync(path.join(server, '.claude', 'CLAUDE.md'), 'utf8'), 'правила на сервере');
   assert.equal(fs.readFileSync(path.join(server, '.claude', 'scripts', '01-x.php'), 'utf8'), '<?php');
   assert.equal(fs.readFileSync(path.join(server, 'b.php'), 'utf8'), 'сайт', 'удаление файла сайта --docs не трогает');
-  const again = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
+  const again = await runScriptAsync('ssh-deploy.js', { cwd: dir, args, env: env() });
   assert.equal(again.code, 0, again.stdout + again.stderr);
+  assert.match(again.stdout, /Удалено: 0 из 2 \(уже не было: 2\)/);
+});
+
+test('docsDirs: папки удалённых документов снизу вверх - внутри .kit/ и .claude/docs/ (сама .claude/docs - да), .kit и .claude - никогда (52.3)', () => {
+  assert.deepEqual(docsDirs(['.kit/a.md', '.kit/a/b/c.md', '.kit/a/d.md', '.claude/docs/x.md', '.claude/docs/w/y.md', '.claude/CLAUDE.md']),
+    ['.kit/a/b', '.claude/docs/w', '.kit/a', '.claude/docs']);
+});
+
+test('--docs без --base: база - последний коммит (HEAD); документ, изменённый до последнего коммита, не в списке (52.3)', () => {
+  const dir = docsProject('ok:/srv/site');
+  writeFiles(dir, { '.kit/progress.md': 'журнал шага 1.1' });
+  git(dir, 'commit', '-q', '-am', '1.1: шаг');
+  writeFiles(dir, { '.kit/work/plan-a.md': 'план 2' });
+  const head = git(dir, 'rev-parse', '--short', 'HEAD').trim();
+  const r = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs'], env: env() });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, new RegExp('База: ' + head + ' \\(последний коммит \\(HEAD\\)\\)'));
+  assert.match(r.stdout, /Документы — залить \(3\):\n {2}\.claude\/\.htaccess\n {2}\.kit\/\.htaccess\n {2}\.kit\/work\/plan-a\.md\n\n/);
+  assert.doesNotMatch(r.stdout, /progress\.md/);
+});
+
+test('--docs --go без --base через локальный sh: документ, залитый и закоммиченный прежним шагом, перенесён work/ → archive/ - новая копия залита, старая удалена на сервере (52.3)', { skip: !SH }, async () => {
+  const server = tmpDir('kit-server-');
+  const dir = docsProject('sh:' + shPath(server));
+  writeFiles(dir, { '.kit/work/spec-a.md': 'спек' });
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', '1.1: спек');
+  // прежний шаг залил документы перед своим коммитом
+  writeFiles(server, { '.kit/progress.md': 'журнал', '.kit/work/plan-a.md': 'план', '.kit/work/spec-a.md': 'спек' });
+  fs.mkdirSync(path.join(dir, '.kit', 'archive'));
+  git(dir, 'mv', '.kit/work/spec-a.md', '.kit/archive/spec-a.md');
+  const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /Документы — удалить \(1\):\n {2}\.kit\/work\/spec-a\.md/);
+  assert.match(r.stdout, /Удалено: 1 из 1/);
+  assert.equal(fs.readFileSync(path.join(server, '.kit', 'archive', 'spec-a.md'), 'utf8'), 'спек');
+  assert.ok(!fs.existsSync(path.join(server, '.kit', 'work', 'spec-a.md')));
+});
+
+test('--docs в репозитории без коммитов - код 4 с подсказкой --docs --all, на сервер ничего (52.3)', () => {
+  const dir = writeFiles(tmpDir('kit-nocommit-'), {
+    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': 'ok:/srv/site', 'Документы на сервере': 'да' }),
+    '.claude/.htaccess': 'Require all denied\n', '.kit/.htaccess': 'Require all denied\n', '.kit/progress.md': 'журнал',
+  });
+  git(dir, 'init', '-q');
+  const log = path.join(tmpDir('kit-ssh-log-'), 'log.json');
+  const r = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env({ FAKE_SSH_LOG: log }) });
+  assert.equal(r.code, 4, r.stdout + r.stderr);
+  assert.match(r.stderr, /--docs --all/);
+  assert.ok(!fs.existsSync(log), 'подключения не было');
+});
+
+test('--go через локальный sh: удалённого файла на сервере уже нет - «уже не было: 1», не ошибка (52.3)', { skip: !SH }, async () => {
+  const server = tmpDir('kit-server-');
+  writeFiles(server, { 'a.php': '1' });
+  const dir = project('sh:' + shPath(server));
+  fs.unlinkSync(path.join(dir, 'b.php'));
+  const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--go'], env: env() });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /Удалено: 0 из 1 \(уже не было: 1\)/);
+});
+
+test('--docs --go через локальный sh: опустевшие папки удалённых документов убраны снизу вверх, папка с другим файлом осталась, .kit и .claude на месте; пробел и кириллица в имени (52.3)', { skip: !SH }, async () => {
+  const server = tmpDir('kit-server-');
+  const docs = { '.kit/work/этап 52/план 1.md': 'п', '.kit/old/deep/b.md': 'б', '.claude/docs/progress.md': 'старый журнал' };
+  writeFiles(server, { '.kit/progress.md': 'журнал', '.kit/work/plan-a.md': 'план', ...docs });
+  const dir = docsProject('sh:' + shPath(server));
+  writeFiles(dir, docs);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', '1.1: документы');
+  for (const p of Object.keys(docs)) git(dir, 'rm', '-q', p);
+  const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /Удалено: 3 из 3/);
+  for (const d of ['.kit/work/этап 52', '.kit/old/deep', '.kit/old', '.claude/docs']) assert.ok(!fs.existsSync(path.join(server, d)), d);
+  assert.equal(fs.readFileSync(path.join(server, '.kit', 'work', 'plan-a.md'), 'utf8'), 'план', 'папка с другим файлом осталась');
+  assert.ok(fs.existsSync(path.join(server, '.kit', 'progress.md')) && fs.existsSync(path.join(server, '.claude', '.htaccess')));
+});
+
+test('--go без --docs через локальный sh: опустевшая папка сайта на сервере остаётся (52.3)', { skip: !SH }, async () => {
+  const server = tmpDir('kit-server-');
+  writeFiles(server, { 'a.php': '1', 'b.php': 'old', 'local/keep.php': 'k' });
+  const dir = project('sh:' + shPath(server));
+  git(dir, 'rm', '-q', 'local/keep.php');
+  const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--go'], env: env() });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.ok(!fs.existsSync(path.join(server, 'local', 'keep.php')));
+  assert.ok(fs.existsSync(path.join(server, 'local')), 'папки сайта заливка без --docs не убирает');
 });
 
 test('ssh-deploy.js (список): после синхронизации — файлы шага есть, файлов синхронизации нет; коммит синхронизации другого окружения не в счёт; --docs — как прежде', () => {
@@ -452,10 +543,16 @@ test('ssh-deploy.js (список): после синхронизации — ф
   assert.match(dev.stdout, /Залить \(3\):\n  a\.php\n  b\.php\n  n\/новый\.php\n\nУдалить \(1\):\n  local\/keep\.php/);
   assert.match(dev.stdout, /пришли синхронизацией \(1\):\n  c\.php/);
 
-  const docs = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs'], env: env() });
+  // --docs синхронизацию не учитывает: с --base первого коммита - все изменённые документы; без --base (база HEAD, с 52.3) -
+  // документы закоммичены и уже на сервере, заливать нечего
+  const root = git(dir, 'rev-list', '--max-parents=0', 'HEAD').trim();
+  const docs = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs', '--base', root], env: env() });
   assert.equal(docs.code, 0, docs.stderr);
   assert.match(docs.stdout, /Документы — залить \(4\):\n  \.claude\/\.htaccess\n  \.kit\/\.htaccess\n  \.kit\/progress\.md\n  \.kit\/work\/plan-a\.md\n/);
   assert.doesNotMatch(docs.stdout, /синхронизацией/);
+  const head = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs'], env: env() });
+  assert.equal(head.code, 0, head.stderr);
+  assert.match(head.stdout, /Нечего заливать/);
 
   const back = runScript('ssh-deploy.js', { cwd: dir, args: ['--', 'b.php'], env: env() });
   assert.equal(back.code, 0, back.stderr);

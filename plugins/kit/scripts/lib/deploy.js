@@ -119,6 +119,18 @@ const OLD_VISUAL = OLD_DOCS + 'visual/';
 const isOldDoc = (p) => p.toLowerCase().startsWith(OLD_DOCS) && !p.toLowerCase().startsWith(OLD_VISUAL);
 const isHtaccess = (p) => /(^|\/)\.htaccess$/i.test(p);
 
+// Папки удалённых документов, которые могли опустеть (ssh-deploy.js --docs, с 4.0.1): снизу вверх, только внутри .kit/ и
+// .claude/docs/ (сама .claude/docs - да, .kit и .claude - никогда).
+function docsDirs(dels) {
+  const inside = (d) => {
+    const l = d.toLowerCase() + '/';
+    return (l.startsWith(KIT_DIR + '/') && l !== KIT_DIR + '/') || l.startsWith(OLD_DOCS);
+  };
+  const out = new Set();
+  for (const p of dels) for (let d = path.posix.dirname(p); inside(d); d = path.posix.dirname(d)) out.add(d);
+  return [...out].sort((a, b) => b.split('/').length - a.split('/').length);
+}
+
 // all — все документы на диске (отслеживаемые и новые неигнорируемые), без удалений; иначе — изменения от base до папки
 // проекта. Удаляются на сервере только документы (isDocOnServer) и старые копии .claude/docs; .htaccess - никогда: без него
 // папка открыта снаружи. Переименование .claude/docs/X → .kit/X changes() видит как удаление старого пути и новый файл
@@ -146,4 +158,4 @@ function docsChanges(cwd, info, { base = null, all = false } = {}) {
   return { upload, del };
 }
 
-module.exports = { ALWAYS_SKIP, skipRules, git, sectionOf, isSsh, commitOfStep, baseFromPlan, resolveBase, changes, docsRules, DOCS_HTACCESS, docsChanges };
+module.exports = { ALWAYS_SKIP, skipRules, git, sectionOf, isSsh, commitOfStep, baseFromPlan, resolveBase, changes, docsRules, DOCS_HTACCESS, docsChanges, docsDirs };

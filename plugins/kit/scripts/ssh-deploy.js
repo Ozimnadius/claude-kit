@@ -10,30 +10,35 @@
 //                                                                                 документы на сервер («Документы на сервере: да»):
 //                                                                                 .claude/.htaccess и .kit/.htaccess (первыми),
 //                                                                                 .claude/CLAUDE.md, .kit без scripts, visual,
-//                                                                                 inbox.jsonl, prod.json - изменённые с базы;
-//                                                                                 удаляются и старые копии .claude/docs (после
-//                                                                                 переезда на kit 4.0), .htaccess - никогда;
+//                                                                                 inbox.jsonl, prod.json - изменённые с
+//                                                                                 последнего коммита (HEAD; --base - с этого
+//                                                                                 коммита, переезд); удаляются и старые копии
+//                                                                                 .claude/docs (переезд на kit 4.0), .htaccess -
+//                                                                                 никогда; опустевшие папки удалённых документов
+//                                                                                 в .kit/ и .claude/docs/ убираются (с 4.0.1);
 //                                                                                 --all — все, без удалений (первая заливка)
 //   node ssh-deploy.js [--env прод|дев] [--base <коммит>] [--timeout сек] --md5   сверить по md5 с сервером, ничего не
 //                                                                                 записывая (с 3.2.0): файлы шага скачаны с
 //                                                                                 сервера — всё совпало, это точка отсчёта
 //                                                                                 заливки (строка «DEPLOY Файлы:»)
 // Сервер — --env, иначе «Окружение»; куда — «SSH прод» / «SSH дев» (хост:/папка). База — из плана выкладки
-// (lib/deploy.js), изменения — до папки проекта: и незакоммиченное, и новые файлы. Удаляется на сервере только то,
-// чего нет на диске (файл, убранный из git через git rm --cached, остаётся). Повтор безопасен. Файлы, которые после базы
+// (lib/deploy.js), у --docs - последний коммит: документы заливаются перед каждым коммитом шага (с 4.0.1); изменения — до
+// папки проекта: и незакоммиченное, и новые файлы. Удаляется на сервере только то, чего нет на диске (файл, убранный из git
+// через git rm --cached, остаётся); чего на сервере уже нет - «уже не было», не ошибка. Повтор безопасен. Файлы, которые после базы
 // меняли коммиты синхронизации этого сервера (/kit:sync), сверяются с их версией с сервера: совпали — не заливаются (уже там),
 // отличаются — заливаются или удаляются, даже если от базы разницы нет (entryDeploy, lib/prod.js, с 48.10); --docs и пути
 // после -- — без этого.
 // Коды: 0 — залито и сверено (или нечего; с --md5 — всё совпало с сервером); 1 — часть не вышла (с --md5 — есть различия); 2 — SSH не задан или параметр неверный; с --docs —
 // «Документы на сервере» не «да», нет .kit/.htaccess или нет .claude/.htaccess, когда уезжает .claude/CLAUDE.md;
-// 3 — нет подключения, обрыв, вышло время; 4 — аргументы, git, недопустимый путь (на сервер ничего не ушло).
+// 3 — нет подключения, обрыв, вышло время; 4 — аргументы, git (с --docs без --base и --all - нет коммитов), недопустимый
+// путь (на сервер ничего не ушло).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { kitInfo, serverEnv, docsOnServer } = require('./lib/project');
 const { matchRules, safePath } = require('./lib/paths');
 const { shq, serverSsh, runSsh, lastLine } = require('./lib/ssh');
-const { skipRules, git, resolveBase, changes, docsChanges } = require('./lib/deploy');
+const { skipRules, git, resolveBase, changes, docsChanges, docsDirs } = require('./lib/deploy');
 const { entryDeploy } = require('./lib/prod');
 
 const USAGE = 'Использование: node ssh-deploy.js [--env прод|дев] [--base <коммит>] [--timeout сек] [--docs [--all]] [--go | --md5] [-- <пути>]';
@@ -73,10 +78,11 @@ function parseArgs(argv) {
 
 const md5 = (buf) => crypto.createHash('md5').update(buf).digest('hex');
 
-// Сценарий для «sh -s»: files — [{ path, data: Buffer }], del — [путь]. Итоги — строками KIT_* по номерам (пути
-// в выводе не разбираются). Файл пишется во временный рядом и копируется поверх: у существующего остаются права
-// и владелец, а оборванная передача не оставляет его наполовину записанным.
-function buildScript(root, files, del) {
+// Сценарий для «sh -s»: files — [{ path, data: Buffer }], del — [путь], dirs - папки, убрать, если пусты (docsDirs). Итоги —
+// строками KIT_* по номерам (пути в выводе не разбираются). Файл пишется во временный рядом и копируется поверх: у
+// существующего остаются права и владелец, а оборванная передача не оставляет его наполовину записанным. Удаляемого уже нет
+// на сервере - KIT_GONE, не ошибка; rmdir убирает только пустую папку.
+function buildScript(root, files, del, dirs = []) {
   const lines = [
     'cd ' + shq(root) + " || { echo 'KIT_ERR нет папки сайта'; exit 0; }",
     "command -v base64 >/dev/null 2>&1 && command -v md5sum >/dev/null 2>&1 || { echo 'KIT_ERR на сервере нет base64 или md5sum'; exit 0; }",
@@ -92,8 +98,12 @@ function buildScript(root, files, del) {
     lines.push('rm -f ' + tmp);
   });
   del.forEach((p, i) => {
-    lines.push('rm -f -- ' + shq(p) + " && echo 'KIT_DEL " + (i + 1) + "' || echo 'KIT_FAILDEL " + (i + 1) + "'");
+    const q = shq(p);
+    const n = i + 1;
+    lines.push('if [ -e ' + q + ' ] || [ -L ' + q + ' ]; then rm -f -- ' + q + " && echo 'KIT_DEL " + n + "' || echo 'KIT_FAILDEL " + n
+      + "'; else echo 'KIT_GONE " + n + "'; fi");
   });
+  dirs.forEach((d, i) => lines.push('rmdir -- ' + shq(d) + " 2>/dev/null && echo 'KIT_RMDIR " + (i + 1) + "'"));
   files.forEach((f, i) => {
     lines.push("printf 'KIT_MD5 " + (i + 1) + " %s\\n' \"$(md5sum < " + shq(f.path) + ' 2>/dev/null | cut -c1-32)"');
   });
@@ -117,7 +127,7 @@ function md5Script(root, files, del) {
 }
 
 function parseResult(text) {
-  const r = { err: null, put: new Set(), fail: new Set(), del: new Set(), failDel: new Set(), md5: new Map(), exists: new Set() };
+  const r = { err: null, put: new Set(), fail: new Set(), del: new Set(), failDel: new Set(), gone: new Set(), rmdir: new Set(), md5: new Map(), exists: new Set() };
   for (const line of String(text).split(/\r?\n/)) {
     let m;
     if ((m = /^KIT_ERR (.+)$/.exec(line))) r.err = m[1];
@@ -125,6 +135,8 @@ function parseResult(text) {
     else if ((m = /^KIT_FAIL (\d+)$/.exec(line))) r.fail.add(Number(m[1]));
     else if ((m = /^KIT_DEL (\d+)$/.exec(line))) r.del.add(Number(m[1]));
     else if ((m = /^KIT_FAILDEL (\d+)$/.exec(line))) r.failDel.add(Number(m[1]));
+    else if ((m = /^KIT_GONE (\d+)$/.exec(line))) r.gone.add(Number(m[1]));
+    else if ((m = /^KIT_RMDIR (\d+)$/.exec(line))) r.rmdir.add(Number(m[1]));
     else if ((m = /^KIT_EXISTS (\d+)$/.exec(line))) r.exists.add(Number(m[1]));
     else if ((m = /^KIT_MD5 (\d+) ?([0-9a-f]{32})?\s*$/.exec(line))) r.md5.set(Number(m[1]), m[2] || '');
   }
@@ -236,6 +248,16 @@ async function main(argv) {
   } else if (o.all) {
     b = { short: '—', source: 'все документы, --all' };
     ({ upload, del } = docsChanges(cwd, info, { all: true }));
+  } else if (o.docs && !o.base) {
+    // Документы заливаются перед каждым коммитом шага (/kit:step-done) - на сервере документы последнего коммита (с 4.0.1).
+    const head = git(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
+    if (!head.ok) {
+      console.error('ssh-deploy: в репозитории ещё нет коммитов - считать документы не от чего; первая заливка всех документов: --docs --all - на сервер ничего не ушло');
+      return 4;
+    }
+    const base = head.out.trim();
+    b = { base, short: git(cwd, ['rev-parse', '--short', base]).out.trim(), source: 'последний коммит (HEAD)' };
+    ({ upload, del } = docsChanges(cwd, info, { base }));
   } else {
     b = resolveBase(cwd, info, env, o.base);
     if (b.error) {
@@ -303,7 +325,8 @@ async function main(argv) {
     return c === 0 && skipped.length ? 1 : c;
   }
   if (!o.go) return 0;
-  const r = await runSsh(target.host, 'sh -s', buildScript(target.root, files, dels), { timeoutMs: o.timeout * 1000 });
+  const dirs = o.docs ? docsDirs(dels) : [];
+  const r = await runSsh(target.host, 'sh -s', buildScript(target.root, files, dels, dirs), { timeoutMs: o.timeout * 1000 });
   if (!r.connected) {
     if (r.stderr) process.stderr.write(r.stderr);
     const why = r.timedOut ? 'вышло время (' + o.timeout + ' с)' : lastLine(r.stderr);
@@ -324,12 +347,16 @@ async function main(argv) {
     else ok++;
   });
   let deleted = 0;
+  let gone = 0;
   dels.forEach((p, i) => {
     if (res.del.has(i + 1)) deleted++;
+    else if (res.gone.has(i + 1)) gone++;
     else problems.push(p + ' — ' + (res.failDel.has(i + 1) ? 'не удалён' : 'результат неизвестен'));
   });
   if (r.exitCode !== 0) problems.push('сценарий на сервере завершился с кодом ' + r.exitCode);
-  const out = ['', 'Залито и сверено: ' + ok + ' из ' + files.length, 'Удалено: ' + deleted + ' из ' + dels.length];
+  const out = ['', 'Залито и сверено: ' + ok + ' из ' + files.length,
+    'Удалено: ' + deleted + ' из ' + dels.length + (gone ? ' (уже не было: ' + gone + ')' : '')];
+  if (res.rmdir.size) out.push('Убрано пустых папок документов: ' + res.rmdir.size);
   if (problems.length) {
     out.push('', 'Не вышло (' + problems.length + ') — повтор безопасен:', ...problems.map((p) => '  ' + p));
     if (r.stderr) process.stderr.write(r.stderr);
