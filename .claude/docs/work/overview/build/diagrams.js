@@ -11,7 +11,7 @@ function map() {
   d.box({ x: 530, y: 14, w: 260, h: 52, k: 'user', L: [['t', 'Пользователь'], ['s', 'команды · ответы · пароли']] });
   d.box({ x: 20, y: 100, w: 300, h: 104, k: 'hook', a: 'l', L: [['t', 'Хуки — срабатывают сами'], ['m', 'SessionStart → контекст'], ['m', 'PreToolUse → запрет'], ['m', 'PostToolUse → php -l'], ['m', 'PostToolUse → входящие ответы']] });
   d.box({ x: 530, y: 100, w: 260, h: 88, k: 'core', L: [['t', 'Claude'], ['s', 'основной агент сессии'], ['s', 'выполняет скиллы и скрипты']] });
-  d.box({ x: 1000, y: 100, w: 300, h: 104, a: 'l', L: [['t', 'Проект'], ['m', '.claude/CLAUDE.md → Параметры'], ['m', '.claude/docs/progress.md'], ['m', '.claude/docs/journal/…'], ['m', '.claude/docs/deploy-prod.md']] });
+  d.box({ x: 1000, y: 100, w: 300, h: 104, a: 'l', L: [['t', 'Проект'], ['m', '.claude/CLAUDE.md → Параметры'], ['m', '.kit/progress.md'], ['m', '.kit/journal/…'], ['m', '.kit/deploy-prod.md']] });
   d.edge([[660, 66], [660, 100]], { lbl: 'команды, ответы', lx: 668, ly: 88, la: 'start' });
   d.edge([[320, 144], [530, 144]], { lbl: 'перехват', lx: 425, ly: 136 });
   d.edge([[1000, 144], [790, 144]], { lbl: 'читает', lx: 895, ly: 136 });
@@ -28,7 +28,7 @@ function map() {
     ['/kit:matt', 'большая работа (Мэтт)'],
   ];
   const tools = [
-    [['m', 'site-probe.js'], ['m', 'ssh-probe.js'], ['m', 'phpstorm-exclude.js'], ['m', 'secret-scan.js --all'], ['m', 'journal-split.js'], ['s', '+ kit-commit.js: 0.1']],
+    [['m', 'site-probe.js'], ['m', 'ssh-probe.js'], ['m', 'phpstorm-exclude.js'], ['m', 'secret-scan.js --all'], ['m', 'kit-migrate.js'], ['s', '+ kit-commit.js: 0.1']],
     [['m', 'kit-step.js'], ['m', 'kit-journal.js'], ['m', 'kit-commit.js'], ['m', 'secret-scan.js'], ['m', 'journal-split.js'], ['m', 'ssh-deploy.js']],
     [['m', 'remote-php.js'], ['m', 'kit-exec.js'], ['m', 'md5-check.js'], ['m', 'inventory.php'], ['m', 'check-files.php'], ['m', 'delete-list.php']],
     [['m', 'prod-sync.js'], ['m', 'lib/prod.js'], ['m', 'lib/prod-ssh.js'], ['m', 'lib/prod-ftp.js'], ['m', 'kit-commit.js'], ['s', 'без SSH — FTP PhpStorm']],
@@ -43,7 +43,7 @@ function map() {
     [['s', 'файлы с сервера'], ['s', 'коммит «Прод: …»']],
     [['s', 'Chrome → сайт'], ['s', 'снимки локально']],
     [['s', 'текст для Б24'], ['s', 'дата — во входящие']],
-    [['s', 'карта и тикеты'], ['s', 'в .claude/docs/work']],
+    [['s', 'карта и тикеты'], ['s', 'в .kit/work']],
   ];
   for (let i = 0; i < cx.length; i++) {
     d.edge([[cx[i], 214], [cx[i], 238]]);

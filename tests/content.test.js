@@ -278,7 +278,7 @@ test('project-init: вопрос «Документы на сервере» — 
     assert.ok(body.includes(s), s);
   }
   // Р-93 (48.12б): README — отметка синхронизации не в git и не на сервер
-  assert.ok(readmeNow().includes('отметка `.claude/kit-prod.json`'), 'README: отметка синхронизации');
+  assert.ok(readmeNow().includes('отметка `.kit/prod.json`'), 'README: отметка синхронизации');
   const tpl = fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'CLAUDE.md'), 'utf8');
   assert.match(tpl, /^- Документы на сервере: \{\{да \| нет\}\}$/m);
   assert.ok(tpl.includes('| автозаливка везёт на сервер только документы'), 'шаблон: вариант строки про .claude и .kit при «да»');
