@@ -123,6 +123,23 @@ test('step-done: справки ssh.md, stage-close.md, push.md — порядо
   }
 });
 
+test('step-done: справка stage-chat.md - запуск чата этапа главным чатом, шаблон задания с меткой, приёмка (51.8)', () => {
+  const file = path.join(PLUGIN, 'skills', 'step-done', 'reference', 'stage-chat.md');
+  assert.ok(fs.existsSync(file), 'справка есть');
+  assert.ok(fs.statSync(file).size <= 6144, 'справка короткая: ' + fs.statSync(file).size + ' байт');
+  const sc = ref('stage-chat.md');
+  const { STAGE_CHAT_MARK } = require('../plugins/kit/scripts/session-start');
+  // Шаблон задания - блоком, первая строка - метка чата этапа.
+  assert.match(sc, new RegExp('```\\w*\\n' + STAGE_CHAT_MARK + ' этап N - <название>\\n'), 'шаблон начинается с метки');
+  for (const s of ['mcp__ccd_session__start_session', 'select:mcp__ccd_session__start_session', '`initiation`', '`user_asked`', '`context`', '`fresh`',
+    '`use_worktree` false', '`permission_mode`', '`title`', 'Этап N · <название>', '`prompt`', '`background`', '`model`', '`effort`', '`wake_when_done` true',
+    'AskUserQuestion', 'модель', 'уровень рассуждений', '(Рекомендую)', '/kit:step-done', 'reference/stage-close.md', '.claude/CLAUDE.md',
+    'SendMessage', 'git log', '«Сейчас»', '/kit:matt', '/kit:project-init', '.kit/']) {
+    assert.ok(sc.includes(s), 'stage-chat.md: ' + s);
+  }
+  assert.ok(!sc.includes('—'), 'stage-chat.md: без длинного тире');
+});
+
 test('docs-keeper нет: ни агента, ни упоминаний в плагине, README и описании маркетплейса (3.0.0)', () => {
   assert.ok(!fs.existsSync(path.join(PLUGIN, 'agents', 'docs-keeper.md')), 'агент docs-keeper удалён');
   const hits = [];

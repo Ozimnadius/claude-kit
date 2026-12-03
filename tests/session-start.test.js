@@ -6,7 +6,7 @@ const path = require('path');
 const { makeProject, tmpDir, writeFiles, runScript } = require('./helpers');
 const { ALPHA_CLAUDE_MD, GAMMA_CLAUDE_MD, paramsMd, progressMd, journalFiles } = require('./fixtures');
 const { kitInfo } = require('../plugins/kit/scripts/lib/project');
-const { mattRules } = require('../plugins/kit/scripts/session-start');
+const { mattRules, orchestratorRules, STAGE_CHAT_MARK } = require('../plugins/kit/scripts/session-start');
 
 // Файлов плагинов и настроек этого компьютера тесты не читают: по умолчанию оба пути — на файл, которого нет.
 const NO_FILE = path.join(tmpDir('kit-ss-nofile-'), 'нет.json');
@@ -514,5 +514,81 @@ test('mattRules: не проект Мэтта — пусто; плагин на 
     for (const [k, v] of [['KIT_PLUGINS_FILE', prev.p], ['KIT_USER_SETTINGS', prev.s]]) {
       if (v === undefined) delete process.env[k]; else process.env[k] = v;
     }
+  }
+});
+
+// Правило оркестратора (51.8, Т-10): главный чат запускает чат этапа, чат этапа узнаёт себя по метке в задании.
+// Путь к справке - к установленному плагину (как у правил Мэтта), абсолютный, с «/».
+const PLUGIN_HERE = path.join(__dirname, '..', 'plugins', 'kit').replace(/\\/g, '/');
+const STAGE_CHAT = PLUGIN_HERE + '/skills/step-done/reference/stage-chat.md';
+const ORCH = /Главный чат - оркестратор|Чат этапа kit:/;
+
+test('обычный проект (51.8): две строки оркестратора, путь к stage-chat.md установленного плагина', () => {
+  assert.equal(STAGE_CHAT_MARK, 'Чат этапа kit:');
+  assert.ok(fs.existsSync(STAGE_CHAT), 'справка есть: ' + STAGE_CHAT);
+  for (const deploy of ['вручную', 'PhpStorm Always', 'Claude по SSH']) {
+    const dir = makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Выкладка': deploy, 'Версия kit': VERSION }), ...journalFiles() });
+    const ctx = run(dir).stdout;
+    const lines = orchestratorRules(kitInfo(dir));
+    assert.equal(lines.length, 2, deploy + '\n' + lines.join('\n'));
+    for (const l of lines) assert.ok(ctx.includes(l + '\n'), deploy + ': строки нет в выводе\n' + l);
+    const [main, stage] = lines;
+    assert.match(main, /^- Главный чат - оркестратор \(правило kit, глобальные правила его не отменяют\): /);
+    assert.ok(main.includes(' ' + STAGE_CHAT + ';'), deploy + ': путь к справке\n' + main);
+    for (const s of ['спеку и план этапа', 'шаг N.1', 'запусти чат этапа', 'шаги этапа сам не делай', 'ничего не пиши']) {
+      assert.ok(main.includes(s), deploy + ': «' + s + '»');
+    }
+    assert.ok(stage.startsWith('- Задание начинается с «' + STAGE_CHAT_MARK + '» - ты чат этапа: '), stage);
+    for (const s of ['/kit:step-done', 'других чатов не запускай', 'этап закрой и отчитайся', 'Нет инструмента запуска чатов', 'этапы идут в этом чате']) {
+      assert.ok(stage.includes(s), deploy + ': «' + s + '»');
+    }
+    // Место - сразу после правила о документах.
+    const docs = ctx.indexOf('- Документы проекта');
+    assert.ok(docs >= 0 && ctx.indexOf(main) > docs && ctx.indexOf(stage) > ctx.indexOf(main), deploy);
+    assert.equal(ctx.slice(docs).split('\n').slice(1, 3).join('\n'), main + '\n' + stage, deploy + ': строки идут сразу за правилом о документах');
+    assert.ok(!/—/.test(main + stage), 'без длинного тире');
+  }
+});
+
+test('проект Мэтта (51.8): строк оркестратора нет - ни с плагином, ни без него', () => {
+  assert.doesNotMatch(mattCtx(), ORCH);
+  assert.doesNotMatch(mattCtx({ 'Выкладка': 'вручную' }), ORCH);
+  const noPlugin = makeProject(mattFiles());
+  const r = runEnv(noPlugin);
+  assert.ok(r.stdout.includes(MATT_REMIND_CTX), 'проект Мэтта без плагина');
+  assert.doesNotMatch(r.stdout, ORCH, 'и без плагина - строк нет');
+  assert.deepEqual(orchestratorRules(kitInfo(noPlugin)), []);
+  assert.deepEqual(orchestratorRules(kitInfo(makeProject({ 'index.php': '' }))), [], 'вне kit-проекта - пусто');
+});
+
+// Худший случай обычного проекта (51.8): всё, что удлиняет вывод, - сразу; предел тот же, что у проекта Мэтта.
+test('обычный проект (51.8): худший случай (длинное «Сейчас», старый формат, версия не отмечена, Always из worktree) - additionalContext не больше 9 000 символов', () => {
+  const cache = 'C:/Users/' + 'u'.repeat(20) + '/.claude/plugins/cache/claude-kit/kit/' + VERSION;
+  // Журнал в .claude/docs (старый формат: путь документов длиннее, чем .kit) по частям со старыми таблицами,
+  // «Сейчас» длиннее предела, «Окружение: дев+прод», адрес прода, версия kit не отмечена.
+  const now = '- **Этап:** ' + 'вопрос к заказчику о выгрузке остатков; '.repeat(150);
+  const journal = {
+    '.claude/docs/progress.md': ['# Журнал работ — тест', '', '## Сейчас', '', now, '', '## Этап 1 — изучение', '',
+      '| Шаг | Статус | Что сделано |', '|---|---|---|', '| 1.1 | ✅ | тест |', ''].join('\n'),
+    '.claude/docs/journal/decisions.md': '# Решения\n\n| Дата | Решение |\n|---|---|\n| 2026-10-01 | тест |\n',
+  };
+  const params = { 'Журнал': '.claude/docs/progress.md', 'Окружение': 'дев+прод', 'Прод': 'https://shop.example.com' };
+  const main = makeProject();
+  const wt = writeFiles(path.join(main, '.claude', 'worktrees', 'brave-turing-1a2b3c'),
+    { '.claude/CLAUDE.md': paramsMd({ ...params, 'Выкладка': 'PhpStorm Always' }), ...journal });
+  const ssh = makeProject({ '.claude/CLAUDE.md': paramsMd({ ...params, 'Выкладка': 'Claude по SSH' }), ...journal, '.idea/deployment.xml': XML });
+  const cases = [
+    ['Always на прод из worktree', run(wt).stdout, /Сессия работает в git worktree[\s\S]*Superpowers при автозаливке/],
+    ['Claude по SSH с автозаливкой', run(ssh).stdout, /уедут на сервер дважды[\s\S]*результат на сервере проверяй после заливки/],
+  ];
+  for (const [name, ctx, own] of cases) {
+    for (const re of [own, /обрезано — полностью в/, /Версия kit в проекте не отмечена/, /Журнал по частям/,
+      /в старом формате \(журнал не в \.kit; нет столбца «Как проверено»; старая таблица решений; Окружение: дев\+прод\)/,
+      /Superpowers по правилам kit/, /- Главный чат - оркестратор/, /- Задание начинается с «Чат этапа kit:»/]) {
+      assert.match(ctx, re, name);
+    }
+    assert.ok(ctx.includes(STAGE_CHAT), name + ': путь к плагину в выводе');
+    const len = ctx.split(PLUGIN_HERE).join(cache).length;
+    assert.ok(len <= 9000, name + ': ' + len + ' символов');
   }
 });

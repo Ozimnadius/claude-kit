@@ -59,6 +59,10 @@ const MATT_ALWAYS = '- При PhpStorm Always файлы с диска уезж�
 // а уход в него guard-matt.js отклоняет только инструментами — сессию, открытую в worktree пользователем, останавливает эта строка.
 const MATT_WORKTREE = '- Сессия в worktree — в проекте Мэтта так не работаем: скажи пользователю открыть сессию в основной папке; '
   + '/kit:step-done и коммиты здесь не делай.';
+// Правило оркестратора (с 4.0.0, Т-10 этапа 51): главный чат запускает чат этапа по справке stage-chat.md, чат этапа узнаёт себя
+// по метке в первой строке задания. Путь к справке - абсолютный, с «/», как у правил Мэтта; в проекте Мэтта строк нет.
+const STAGE_CHAT_MARK = 'Чат этапа kit:';
+const STAGE_CHAT = path.join(__dirname, '..', 'skills', 'step-done', 'reference', 'stage-chat.md').replace(/\\/g, '/');
 const MATT_REMIND = '- Система Мэтта: да, но плагин mattpocock-skills на этот проект не поставлен или выключен — запустите /kit:project-init (поставит его и выключит superpowers в проекте).';
 const MATT_REMIND_USER = '[kit] Система Мэтта: плагин mattpocock-skills на этот проект не поставлен или выключен — запустите /kit:project-init.';
 
@@ -106,6 +110,18 @@ function superpowersRule(docsRel) {
     + ', plan-<тема>.md с разделом «Чек-лист» в начале: строка на задачу «- [ ] N.M — …», шаги внутри задач — без чекбоксов), '
     + 'не в docs/superpowers/; superpowers сам не коммитит — коммит только через /kit:step-done; '
     + 'задача плана = шаг kit N.M; выбранный подход и отвергнутые — в DECISIONS; TDD — только где в проекте есть тесты.';
+}
+
+// Две строки правила оркестратора; вне kit-проекта и в проекте Мэтта (своя схема: общая сессия и исполнитель на тикет) - пусто.
+function orchestratorRules(info) {
+  if (!info.isKit || isMattProject(info.params)) return [];
+  return [
+    '- Главный чат - оркестратор (правило kit, глобальные правила его не отменяют): обсуди задачу, согласуй спеку и план этапа '
+      + '(шаг N.1 закрываешь сам), затем запусти чат этапа - порядок и шаблон задания в ' + STAGE_CHAT + '; '
+      + 'шаги этапа сам не делай, пока чат этапа работает - в проекте ничего не пиши.',
+    '- Задание начинается с «' + STAGE_CHAT_MARK + '» - ты чат этапа: проходи шаги плана с /kit:step-done, других чатов не запускай, '
+      + 'этап закрой и отчитайся. Нет инструмента запуска чатов (start_session нет и через ToolSearch, например в терминале) - этапы идут в этом чате.',
+  ];
 }
 
 // Правила проекта с «Система Мэтта: да» (вместо правил superpowers) → { on, lines, user }.
@@ -222,7 +238,7 @@ function buildContext(info, matt = mattRules(info), cwd = '') {
   if (!p.found) out.push(RULE_NO_PARAMS);
   const note = versionNote(p, installedVersion());
   if (note) out.push('- ' + note + ' Пользователь видит это напоминание; запускать или нет — решает он.');
-  out.push(docsRule(info.docsRel));
+  out.push(docsRule(info.docsRel), ...orchestratorRules(info));
   // Журнал по частям (с 2.13.0): в журнале — только текущее, остальное — в journal/ рядом с ним.
   if (info.hasJournal && fs.existsSync(path.join(path.dirname(info.journalPath), 'journal'))) {
     const parts = info.docsRel + '/journal/';
@@ -261,4 +277,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { buildContext, mattRules, inWorktree, docsRule, versionNote, cmpVersion };
+module.exports = { buildContext, mattRules, orchestratorRules, STAGE_CHAT_MARK, inWorktree, docsRule, versionNote, cmpVersion };
