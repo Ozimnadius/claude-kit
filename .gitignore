@@ -3,3 +3,8 @@
 /.claude/settings.local.json
 node_modules/
 /.claude/kit-inbox.jsonl
+
+# Служебные файлы kit - только локально: снимки /kit:visual, входящие ответы, отметка /kit:sync
+/.kit/visual/
+/.kit/inbox.jsonl
+/.kit/prod.json
