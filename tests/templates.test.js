@@ -21,13 +21,13 @@ function ignored(gitignore, paths) {
 }
 
 test('gitignore-bitrix: служебное, ядро, снимки и секреты игнорируются; правила, документы, скрипты и материалы — в git', () => {
-  const yes = ['.idea/workspace.xml', '.claude/settings.local.json', '.claude/kit-inbox.jsonl', '.claude/kit-prod.json', '.claude/agents/x.md', '.claude/worktrees/x/index.php', '.claude/docs/visual/before/admin/desktop/home.png', '.claude/docs/visual/.gitignore',
-    '.claude/skills/bitrix-orm/SKILL.md', '.claude/skills/bitrix-orm/rules/reading.md',
+  const yes = ['.idea/workspace.xml', '.claude/settings.local.json', '.claude/agents/x.md', '.claude/worktrees/x/index.php', '.kit/visual/before/admin/desktop/home.png', '.kit/visual/.gitignore',
+    '.kit/inbox.jsonl', '.kit/prod.json', '.claude/skills/bitrix-orm/SKILL.md', '.claude/skills/bitrix-orm/rules/reading.md',
     'kit-exec.php', 'bitrix/.settings.php', 'upload/iblock/a.jpg', 'local/x.php.back1',
     '.env', '.env.local', 'local/.env.production', 'cert/site.pem', 'local/ssl/private.key',
     '.superpowers/brainstorm/1/content/a.html', '.worktrees/feature/index.php'];
-  const no = ['.claude/CLAUDE.md', '.claude/.htaccess', '.claude/scripts/01-inventory.php', '.claude/scripts/visual/pages.json', '.claude/docs/progress.md', '.claude/docs/deploy-prod.md',
-    '.claude/docs/work/plan-12345.md', '.claude/docs/work/design/a.png', '.claude/docs/archive/plan-ssh.md', 'upload/docs/a.png', 'local/templates/x/a.php',
+  const no = ['.claude/CLAUDE.md', '.claude/.htaccess', '.kit/.htaccess', '.kit/scripts/01-inventory.php', '.kit/scripts/visual/pages.json', '.kit/progress.md', '.kit/deploy-prod.md',
+    '.kit/journal/decisions.md', '.kit/work/plan-12345.md', '.kit/work/design/a.png', '.kit/archive/plan-ssh.md', 'upload/docs/a.png', 'local/templates/x/a.php',
     'local/templates/x/components/bitrix/news.list/.default/template.php', 'docs/progress.md', 'local/php_interface/env.php', 'local/kit-exec.php',
     '.env.example', 'local/.env.example'];
   const set = ignored(read('gitignore-bitrix'), [...yes, ...no]);
@@ -58,12 +58,22 @@ test('рабочие папки в bitrix/ (с 3.2.0): пример справк
 });
 
 test('gitignore-general: служебное, снимки и секреты игнорируются; документы — в git', () => {
-  const yes = ['.idea/workspace.xml', '.claude/settings.local.json', '.claude/kit-inbox.jsonl', '.claude/kit-prod.json', '.env', '.env.local', 'node_modules/a/b.js', 'x.php.back1', '.claude/docs/visual/links.json',
+  const yes = ['.idea/workspace.xml', '.claude/settings.local.json', '.kit/inbox.jsonl', '.kit/prod.json', '.env', '.env.local', 'node_modules/a/b.js', 'x.php.back1', '.kit/visual/links.json',
     '.superpowers/brainstorm/1/content/a.html', '.worktrees/feature/src/a.php'];
-  const no = ['.claude/CLAUDE.md', '.claude/scripts/a.php', '.claude/scripts/visual/pages.json', 'src/a.php', '.claude/docs/progress.md', '.claude/docs/work/spec.md', '.claude/docs/archive/a.md', 'docs/progress.md', '.env.example'];
+  const no = ['.claude/CLAUDE.md', '.claude/.htaccess', '.kit/.htaccess', '.kit/scripts/a.php', '.kit/scripts/visual/pages.json', 'src/a.php', '.kit/progress.md', '.kit/work/spec.md', '.kit/archive/a.md', 'docs/progress.md', '.env.example'];
   const set = ignored(read('gitignore-general'), [...yes, ...no]);
   for (const p of yes) assert.ok(set.has(p), 'должен игнорироваться: ' + p);
   for (const p of no) assert.ok(!set.has(p), 'не должен игнорироваться: ' + p);
+});
+
+test('шаблоны .gitignore (с 4.0.0): /.kit/visual/, /.kit/inbox.jsonl, /.kit/prod.json; нет !/.claude/docs/ и !/.claude/scripts/; переезду kit-migrate.js нечего менять', () => {
+  const { rewriteGitignore } = require('../plugins/kit/scripts/kit-migrate');
+  for (const name of ['gitignore-bitrix', 'gitignore-general']) {
+    const tpl = read(name);
+    for (const l of ['/.kit/visual/', '/.kit/inbox.jsonl', '/.kit/prod.json']) assert.match(tpl, new RegExp('^' + l.replace(/\./g, '\\.') + '$', 'm'), name + ': ' + l);
+    assert.doesNotMatch(tpl, /\.claude\/docs|\.claude\/scripts|^\/\.kit\/?$/m, name + ': старые строки .claude/docs, .claude/scripts или .kit целиком');
+    assert.equal(rewriteGitignore(tpl), tpl, name + ': строки .kit - те же, что дописывает переезд');
+  }
 });
 
 test('CLAUDE.md: «Выкладка» — PhpStorm Always / Claude по SSH / вручную; «Окружение» — прод / дев (с 2.17.0)', () => {
@@ -77,13 +87,15 @@ test('CLAUDE.md: «Выкладка» — PhpStorm Always / Claude по SSH / в
   assert.ok(md.includes('ssh-deploy.js'), 'вариант пункта «Выкладка» для SSH');
 });
 
-test('CLAUDE.md: документы — в .claude/docs, в «Не выкладывать» — .claude', () => {
+test('шаблон CLAUDE.md: «Журнал: .kit/progress.md», «План выкладки: .kit/deploy-prod.md», в «Не выкладывать» всегда .claude и .kit, нет .claude/docs (с 4.0.0)', () => {
   const v = parseParams(read('CLAUDE.md'));
-  assert.equal(v['журнал'], '.claude/docs/progress.md');
-  assert.equal(v['план выкладки'], '.claude/docs/deploy-prod.md');
-  assert.ok(v['не выкладывать'].includes('всегда .idea, .git, .claude;'), v['не выкладывать']);
+  assert.equal(v['журнал'], '.kit/progress.md');
+  assert.equal(v['план выкладки'], '.kit/deploy-prod.md');
+  assert.ok(v['не выкладывать'].includes('всегда .idea, .git, .claude, .kit;'), v['не выкладывать']);
   const tpl = read('CLAUDE.md');
-  assert.ok(tpl.includes('`.claude/docs/visual/`'));
+  assert.ok(tpl.includes('`.kit/visual/`'));
+  assert.ok(tpl.includes('**Документы** — в `.kit/`'), 'правило «Документы» - про .kit');
+  assert.doesNotMatch(tpl, /\.claude\/docs|\.claude\/scripts/, 'старых путей .claude/docs и .claude/scripts в шаблоне нет');
   assert.ok(tpl.includes('в `work/`') && tpl.includes('в `archive/`') && tpl.includes('раздел «Документы» журнала'));
   // «Крупная задача» — два варианта (47.8а): superpowers по правилам kit / по навыку /kit:matt при «Система Мэтта: да».
   const big = /^- \*\*Крупная задача\*\* — \{\{([^}]*)\}\}/m.exec(tpl);
@@ -95,7 +107,7 @@ test('CLAUDE.md: документы — в .claude/docs, в «Не выклад�
   // 47.8ж: в проекте Мэтта ветки и worktree запрещены при любой выкладке — в самом варианте, хвост про автозаливку — отдельно.
   assert.ok(matt.includes('без веток и worktree при любой выкладке'), 'вариант Мэтта: без веток и worktree');
   assert.ok(tpl.includes('с разделом «Чек-лист» в начале: строка на задачу `- [ ] N.M — …`'), 'чек-лист задач в плане');
-  const rest = tpl.split('.claude/docs/').join('').split('upload/docs/').join('').split('docs/superpowers/').join('');
+  const rest = tpl.split('upload/docs/').join('').split('docs/superpowers/').join('');
   assert.ok(!rest.includes('docs/'), 'старых путей docs/ в шаблоне нет');
 });
 

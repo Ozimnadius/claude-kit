@@ -1,15 +1,13 @@
-# Служебное IDE и Claude Code: в git только правила, .htaccess, документы и скрипты `/kit:server`
+# Служебное IDE и Claude Code: из .claude в git только правила и .htaccess; документы и скрипты `/kit:server` - в .kit/
 /.idea/
 /.claude/*
 !/.claude/CLAUDE.md
 !/.claude/.htaccess
-!/.claude/scripts/
-!/.claude/scripts/**
-!/.claude/docs/
-!/.claude/docs/**
 
-# Снимки /kit:visual — только локально (из-под админа)
-/.claude/docs/visual/
+# Служебные файлы kit - только локально: снимки /kit:visual (из-под админа), входящие ответы, отметка /kit:sync
+/.kit/visual/
+/.kit/inbox.jsonl
+/.kit/prod.json
 
 # Служебные папки superpowers: визуальный помощник и git worktree
 /.superpowers/

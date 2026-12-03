@@ -91,7 +91,7 @@ test('step-done: ядро — kit-step.js → блоки → kit-journal.js → 
     'reference/ssh.md', 'reference/stage-close.md', 'reference/push.md', '/kit:project-init', 'Код 3', 'Код 4', '<CHECK дословно>',
     '«Коммитить»', '«Есть вопросы — оставлю комментарии»', '«Не коммитить пока»', 'mcp__ccd_view__show_pane', '`uncommitted`', 'mcp__ccd_view__get_layout',
     'mcp__ccd_view__close_pane', 'Ctrl+Enter', '«Заменяет №N»', '«Решения агента на этом шаге (можно возразить)»', 'Правило: <что изменилось>',
-    'описание выбранного варианта', '/kit:visual', '.claude/scripts/visual/pages.json', 'git -c core.quotepath=false']) {
+    'описание выбранного варианта', '/kit:visual', '.kit/scripts/visual/pages.json', 'git -c core.quotepath=false']) {
     assert.ok(body.includes(s), s);
   }
   const order = ['## 1. Подготовка', '## 2. Блоки', '## 3. Журнал', '## 4. Просмотр', '## 5. Коммит', '## 6. Ответ пользователю'].map((t) => body.indexOf(t));
@@ -104,6 +104,7 @@ test('step-done: справки ssh.md, stage-close.md, push.md — порядо
   for (const s of ['scripts/ssh-deploy.js" --go', '«Залить на сервер»', '«Не заливать пока»', 'свежий сухой прогон', '«Повторить заливку» / «Остановиться»', 'повтор безопасен',
     '«Добавить в «Не выкладывать» (Рекомендую)» / «Остановиться»', '«В этот шаг (уедут на сервер и в коммит)» / «Остановиться — разберусь с ними»',
     'уезжает на сервер всё равно', '**Отказ от шага**', 'ssh-deploy.js" --go -- <пути>', 'DEPLOY Файлы:', 'scripts/ssh-deploy.js" --go --docs',
+    'Уезжают `.claude/.htaccess` и `.kit/.htaccess` (первыми)', 'без `scripts`, снимков `visual`, `inbox.jsonl`, `prod.json`', 'нет `.kit/.htaccess`',
     '«Повторить заливку документов» (Рекомендую) / «Остановиться»', 'после проверки на сервере — коммит, а при заданном «Удалённом репозитории» — и отправка', 'browser_batch']) {
     assert.ok(ssh.includes(s), 'ssh.md: ' + s);
   }
@@ -165,10 +166,12 @@ test('«Документы на сервере» в режиме «Claude по S
     assert.ok(pi.includes(s), 'project-init: ' + s);
   }
   const tpl = fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'CLAUDE.md'), 'utf8');
-  assert.ok(tpl.includes('| из `.claude/` на сервер уезжают только документы: их заливает `/kit:step-done`'), 'шаблон CLAUDE.md: вариант для SSH');
+  assert.ok(tpl.includes('| на сервер уезжают только документы: их заливает `/kit:step-done`'), 'шаблон CLAUDE.md: вариант для SSH');
   const dp = fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'deploy-prod.md'), 'utf8');
   assert.ok(dp.includes('`ssh-deploy.js --docs`'), 'шаблон deploy-prod.md: вариант для SSH');
-  assert.ok(dp.includes('| из `.claude/` автозаливка PhpStorm везёт на сервер только документы'), 'шаблон deploy-prod.md: вариант для PhpStorm');
+  assert.ok(dp.includes('| автозаливка PhpStorm везёт на сервер только документы'), 'шаблон deploy-prod.md: вариант для PhpStorm');
+  // С 4.0.0 документы - в .kit: на сервер уезжает .kit без служебного, из .claude - CLAUDE.md и .htaccess.
+  for (const t of [tpl, dp]) assert.ok(t.includes('`.kit/` (без `scripts`, снимков `visual`, `inbox.jsonl`, `prod.json`)'), 'шаблоны: что уезжает из .kit');
 });
 
 test('report: таблица «Залито» по окружению (этап 32)', () => {
@@ -197,15 +200,15 @@ test('project-init: только командой, все шаги и шабло
     'webServers.xml', '0.1: Исходники с прода (копия прода)', 'journal/decisions.md`, `journal/bugs.md`, `journal/reference.md` (журнал по частям', 'journal-split.js" --migrate', 'kit-commit.js', '/kit:step-done', 'core.autocrlf', 'core.quotepath',
     'Варианта «это не секрет» нет', '4.0', 'сам не коммить', 'не больше 4 вопросов', 'Grep с `-o` по `rootFolder=',
     '${CLAUDE_PLUGIN_ROOT}/scripts/phpstorm-exclude.js" --also', '${CLAUDE_PLUGIN_ROOT}/scripts/phpstorm-exclude.js" --check --also', 'Код 2 — `deployment.xml` не разобран',
-    'File → Reload All from Disk', '`.idea`, `.git` и `.claude` исключаются всегда', '«Больше ничего»', 'сервера автозаливки',
+    'File → Reload All from Disk', '`.idea`, `.git`, `.claude` и `.kit` исключаются всегда', '«Больше ничего»', 'сервера автозаливки',
     'это сервер окружения', 'норма — 404 «нет на сервере»',
     '4.5 Проверки выкладки — любой режим, если известен адрес сервера (прод, дев или адрес из п. 4.0)', 'Проверяй адрес сервера окружения',
-    '### 4.7 Переезд на формат kit 3.0', '### 4.8 Закрыть шаг', 'git check-ignore -q .claude/docs/progress.md', '`!/.claude/docs/`, `!/.claude/docs/**`',
+    '### 4.7 Переезд на формат kit 4.0', '### 4.8 Закрыть шаг', 'git check-ignore -q .kit/progress.md', '`/.kit/visual/`, `/.kit/inbox.jsonl`, `/.kit/prod.json`',
     'git remote -v', '### 4.1а Удалённый репозиторий', 'git remote add origin <адрес>', 'Удалённый репозиторий: origin',
     'закрытым и **пустым**', 'с логином, паролем или токеном', 'Git Credential Manager', 'git remote set-url origin <адрес>',
     'git ls-remote --heads origin', 'он создан не пустым',
     'Журнал уже есть в любой раскладке', 'не переносить вовсе', 'документы на все этапы (спек, замечания) — `постоянный`', '`archive/…` — `готово, этап N (ГГГГ-ММ-ДД)`',
-    '--dirs docs', '**до** переноса', 'Таблица «файл → куда»', 'одной записью `.claude`', 'show --stat -M HEAD', '`/kit:step-done` (п. 4.8)',
+    '--dirs docs', '**до** переноса', 'Таблица «файл → куда»', 'записями `.claude`, `.kit`', 'show --stat -M HEAD', '`/kit:step-done` (п. 4.8)',
     'ssh-probe.js', 'reference/ssh.md', 'SSH прод', 'SSH дев', 'PHP на сервере', 'Host key verification failed', '«SSH нет»',
     'только строки `Host`, `HostName`, `User`', '[совпадает]', '/kit:server',
     'Grep `-i` по `^\\s*(Host|HostName|User)(\\s*=\\s*|\\s+)\\S`', 'строки целиком, без `-o`', 'шаблоны с `*`, `?`, `!` в варианты не брать',
@@ -228,8 +231,8 @@ test('project-init: только командой, все шаги и шабло
   }
   const q3 = /3\. Исключения деплоя[^\n]*/.exec(body)[0];
   assert.deepEqual(q3.split('. В тексте вопроса')[0].match(/«[^»]*»/g),['«`.gitignore`»', '«`local/modules`»', '«Больше ничего»'], 'варианты вопроса про исключения: ' + q3);
-  const i47 = body.indexOf('#### Перенос `docs/` в `.claude/docs`');
-  assert.ok(i47 > 0, 'подраздел «Перенос docs/ в .claude/docs» в п. 4.7');
+  const i47 = body.indexOf('#### Перенос `docs/` в `.kit`');
+  assert.ok(i47 > 0, 'подраздел «Перенос docs/ в .kit» в п. 4.7');
   const steps = ['1. **Исключения.**', '2. **`.gitignore`.**', '3. **Старые копии на сервере.**', '4. **Таблица «файл → куда»**', '5. **Перенос**', '6. **Закрытие**'].map((t) => body.indexOf(t, i47));
   assert.ok(steps.every((v, i) => v > i47 && (i === 0 || v > steps[i - 1])), 'переезд: исключения → .gitignore → старые копии → таблица → перенос → закрытие');
   assert.ok(!body.includes('docs/.htaccess` и `.claude/.htaccess`'), 'docs/.htaccess — только при старой раскладке');
@@ -239,11 +242,11 @@ test('project-init: только командой, все шаги и шабло
     assert.ok(body.includes(s), s);
   }
   const pstorm = fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'reference', 'phpstorm.md'), 'utf8');
-  for (const s of ['`.claude/worktrees`', '## Что исключать — хук `phpstorm-exclude.js`', 'Всегда: `.idea`, `.git`, `.claude`', 'File → Reload All from Disk', 'маски (`*.back*`)',
-    'Tools → Deployment → Automatic Upload']) {
+  for (const s of ['`.claude/worktrees`', '## Что исключать — хук `phpstorm-exclude.js`', 'Всегда: `.idea`, `.git`, `.claude`, `.kit`', 'File → Reload All from Disk', 'маски (`*.back*`)',
+    'Tools → Deployment → Automatic Upload', '`.kit/.htaccess`']) {
     assert.ok(pstorm.includes(s), 'phpstorm.md: ' + s);
   }
-  assert.match(fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'CLAUDE.md'), 'utf8'), /- Не выкладывать: \{\{ИСКЛЮЧЕНИЯ — через запятую: всегда \.idea, \.git, \.claude;/);
+  assert.match(fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'CLAUDE.md'), 'utf8'), /- Не выкладывать: \{\{ИСКЛЮЧЕНИЯ — через запятую: всегда \.idea, \.git, \.claude, \.kit;/);
   for (const t of ['CLAUDE.md', 'progress.md', 'deploy-prod.md', 'gitignore-bitrix', 'gitignore-general', 'htaccess-deny']) {
     assert.ok(body.includes('`' + t + '`'), 'скилл не называет шаблон ' + t);
     assert.ok(fs.existsSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', t)), 'нет шаблона ' + t);
@@ -253,15 +256,15 @@ test('project-init: только командой, все шаги и шабло
 test('project-init: вопрос «Документы на сервере» — при автозаливке и «Claude по SSH», шаблон пишет ответ (К55, этап 35)', () => {
   const { body } = skill('project-init');
   for (const s of ['вопрос «Документы на сервере»', 'При «вручную» вопрос не задавай', 'Параметр «Документы на сервере» — ответ на вопрос «Документы на сервере»',
-    'исключение `.claude` сменится поимённым', '[kit] Документы на сервер не уедут', 'при «Документы на сервере: да» — 403',
-    '`kit-inbox.jsonl`, `kit-prod.json`, `worktrees` — хук исключает поимённо']) { // Р-93 (48.12б): отметка синхронизации — тоже
+    'исключения `.claude` и `.kit` сменятся поимёнными', '[kit] Документы на сервер не уедут', 'при «Документы на сервере: да» — 403',
+    'служебное `.kit` (`scripts`, `visual`, `inbox.jsonl`, `prod.json`) хук исключает поимённо']) { // Р-93 (48.12б): отметка синхронизации — тоже
     assert.ok(body.includes(s), s);
   }
   // Р-93 (48.12б): README — отметка синхронизации не в git и не на сервер
   assert.ok(readmeNow().includes('отметка `.claude/kit-prod.json`'), 'README: отметка синхронизации');
   const tpl = fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'CLAUDE.md'), 'utf8');
   assert.match(tpl, /^- Документы на сервере: \{\{да \| нет\}\}$/m);
-  assert.ok(tpl.includes('| из `.claude/` автозаливка везёт на сервер только документы'), 'шаблон: вариант строки про .claude при «да»');
+  assert.ok(tpl.includes('| автозаливка везёт на сервер только документы'), 'шаблон: вариант строки про .claude и .kit при «да»');
 });
 
 test('project-init: выкладка — после SSH, варианты по окружению; автозаливка выключена на время настройки; этап 0 закрывается (этап 31)', () => {
@@ -288,13 +291,13 @@ test('project-init: выкладка — после SSH, варианты по �
   assert.ok(body.slice(s40, at('### 4.1 ')).includes('File → Save All'));
   const s48 = at('### 4.8 Закрыть шаг');
   const on = body.slice(s48, at('`/kit:step-done`:', s48));
-  for (const s of ['включает автозаливку', 'Upload to', '`.claude/.htaccess` — первым', 'check-closed.js']) assert.ok(on.includes(s), 'п. 4.8: ' + s);
+  for (const s of ['включает автозаливку', 'Upload to', '`.claude/.htaccess` и `.kit/.htaccess` - первыми', 'check-closed.js']) assert.ok(on.includes(s), 'п. 4.8: ' + s);
   // Этап 0 — только инициализация: шаг 0.2 закрывает его, следующий — этап 1.
   for (const s of ['STAGE `1 — ', '«1.1 — изучение задачи»']) assert.ok(body.slice(s48).includes(s), 'п. 4.8: ' + s);
   assert.ok(!body.includes('0.3 — изучение задачи'), 'рабочие шаги — не в этапе 0');
 });
 
-test('project-init: переезд на формат kit 3.0 — пункт плана на каждый признак, вопрос о скиллах Битрикса, без «Код пишет» и «Коммит» (этап 36)', () => {
+test('project-init: переезд на формат kit 4.0 — пункт плана на каждый признак, вопрос о скиллах Битрикса, без «Код пишет» и «Коммит» (этап 36, с 4.0.0)', () => {
   const { body } = skill('project-init');
   // Скиллы Битрикса — отдельный вопрос при каждом запуске (раздел 2), а не строка плана на согласие.
   const q = body.indexOf('«Ставить скиллы Битрикса?»');
@@ -302,18 +305,81 @@ test('project-init: переезд на формат kit 3.0 — пункт пл
   for (const s of ['«Да (Рекомендую)»', '«Нет» — не ставить, уже поставленные не трогать', 'уже поставленные обновляются до последних']) {
     assert.ok(body.includes(s), s);
   }
-  // Переезд: признаки — из правила хука; строка плана на признак; отказ — kit 3.0 шаги не закрывает.
-  for (const s of ['переезд на формат kit 3.0', 'в старом формате (', 'kit 3.0 в проекте шаги не закрывает', 'journal-split.js" --migrate',
+  // Переезд: признаки — из правила хука; строка плана на признак; отказ — kit 4.0 шаги не закрывает.
+  for (const s of ['переезд на формат kit 4.0', 'в старом формате (', 'kit 4.0 в проекте шаги не закрывает', 'journal-split.js" --migrate',
     'вставь столбец «Как проверено»', '`С kit 2.8 — с обоснованием:`', '**Окружение: дев+прод**', '**Выкладка: вручную; дев — PhpStorm Always**',
     'Строки «Код пишет» и «Коммит» — убрать по п. 4.3']) {
     assert.ok(body.includes(s), s);
   }
   assert.ok(!body.includes('«Перевести на части (Рекомендую)»'), 'журнал на части — пункт переезда, без отдельного вопроса');
   const s48 = body.slice(body.indexOf('### 4.8 Закрыть шаг'));
-  assert.ok(s48.includes('переезд на kit 3.0'), 'п. 4.8: шаг переезда — в текущем этапе или новый этап «переезд на kit 3.0»');
+  assert.ok(s48.includes('переезд на kit 4.0'), 'п. 4.8: шаг переезда — в текущем этапе или новый этап «переезд на kit 4.0»');
   // Удалённые режимы: вопроса «кто пишет код» и параметра «Коммит» нет.
   assert.ok(!/Кто пишет код/.test(body), 'вопроса «Кто пишет код» нет');
   assert.ok(!body.includes('Параметр «Коммит» — `после просмотра`'), 'указаний о параметре «Коммит» нет');
+});
+
+test('project-init: раздел переезда .claude/docs → .kit вызывает kit-migrate.js --check и --go --id, заливка документов с --base, только в главном чате (с 4.0.0)', () => {
+  const { fm, body } = skill('project-init');
+  assert.ok(fm.description.includes('kit 4.0') && !fm.description.includes('kit 3.0'), 'описание: переезд на формат kit 4.0');
+  const s47 = body.slice(body.indexOf('### 4.7 '), body.indexOf('### 4.8 '));
+  assert.ok(s47.length > 0, 'п. 4.7 до п. 4.8');
+  assert.match(s47, /^1\. \*\*журнал не в \.kit\*\*/m, 'признак «журнал не в .kit» - первый пункт переезда');
+  const i = s47.indexOf('#### Перенос `.claude/docs` в `.kit`');
+  const j = s47.indexOf('#### Перенос `docs/` в `.kit`');
+  assert.ok(i > 0 && j > i, 'подразделы: перенос .claude/docs, затем перенос docs/');
+  const sect = s47.slice(i, j);
+  for (const s of ['только в главном чате', 'не в чате этапа', 'scripts/phpstorm-exclude.js" --check', 'scripts/check-closed.js" <адрес> --dirs .claude/docs',
+    'scripts/kit-migrate.js" --check', 'scripts/kit-migrate.js" --go --id <ID шага>', '«коммит переезда <хеш>»', '«коммит до переезда <хеш>»',
+    'остаётся незакоммиченной', 'scripts/ssh-deploy.js" --docs --go --base <коммит до переезда>', 'старые копии `.claude/docs`', '`commitOfStep`',
+    'с согласия пользователя', 'Edit', 'SUMMARY', 'хеш его коммита', 'show --stat -M', 'в старом формате', 'чаты этапов, открытые до переезда',
+    'reset', 'Код 3', 'Код 2']) {
+    assert.ok(sect.includes(s), 'переезд .claude/docs: ' + s);
+  }
+  const steps = ['1. **Исключения.**', '2. **Старые копии на сервере.**', '3. **Проверка.**', '4. **Перенос.**', '5. **Пути в тексте правил.**',
+    '6. **Документы на сервер.**', '7. **Закрытие.**'].map((t) => sect.indexOf(t));
+  assert.ok(steps.every((v, k) => v > 0 && (k === 0 || v > steps[k - 1])), 'переезд: исключения → старые копии → --check → --go → пути в правилах → документы → закрытие');
+  // Заливка с базой - сразу после --go, раньше закрытия шага.
+  assert.ok(sect.indexOf('--base <коммит до переезда>') < sect.indexOf('7. **Закрытие.**'));
+});
+
+// С 4.0.0 одна раскладка: старые пути kit 3.x - только в переезде (kit-migrate.js, п. 4.7 project-init), в признаке старого
+// формата (oldFormat), в удалении старых копий на сервере (OLD_DOCS в lib/deploy.js) и в комментариях скриптов об истории версий.
+test('навыки, шаблоны и скрипты: нет .claude/docs, .claude/scripts, kit-inbox.jsonl, kit-prod.json вне kit-migrate.js, oldFormat, OLD_DOCS и раздела переезда project-init (с 4.0.0)', () => {
+  const OLD = /\.claude\/docs|\.claude\/scripts|kit-inbox\.jsonl|kit-prod\.json/;
+  const allowed = {
+    'scripts/kit-migrate.js': () => true,
+    'scripts/lib/journal.js': (l) => l.includes("['.claude/docs/progress.md', 'docs/progress.md']"), // oldFormat
+    'scripts/lib/deploy.js': (l) => l.trim() === "const OLD_DOCS = '.claude/docs/';",
+  };
+  const hits = [];
+  let scanned = 0;
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) {
+      if (e.name !== 'node_modules') walk(p);
+      return;
+    }
+    const rel = path.relative(PLUGIN, p).replace(/\\/g, '/');
+    const lines = fs.readFileSync(p, 'utf8').split('\n');
+    scanned++;
+    let skip = () => false;
+    if (rel === 'skills/project-init/SKILL.md') { // п. 4.7 - переезд: старые пути - его предмет
+      const a = lines.findIndex((l) => l.startsWith('### 4.7 '));
+      const b = lines.findIndex((l) => l.startsWith('### 4.8 '));
+      assert.ok(a > 0 && b > a, 'project-init: п. 4.7 до п. 4.8');
+      skip = (k) => k > a && k < b;
+    }
+    lines.forEach((l, k) => {
+      if (!OLD.test(l) || skip(k)) return;
+      if (/\.js$/.test(rel) && /^\s*\/\//.test(l)) return; // комментарий об истории версий
+      if (allowed[rel] && allowed[rel](l)) return;
+      hits.push(rel + ':' + (k + 1));
+    });
+  });
+  for (const dir of ['skills', 'scripts', 'hooks']) if (fs.existsSync(path.join(PLUGIN, dir))) walk(path.join(PLUGIN, dir));
+  assert.ok(scanned > 50, 'файлов: ' + scanned);
+  assert.deepEqual(hits, []);
 });
 
 test('project-init: один сервер на проект — окружение прод/дев, адрес и SSH одного сервера, «Claude по SSH» (этап 32)', () => {
@@ -342,7 +408,7 @@ test('server: сначала SSH (BatchMode, remote-php, --timeout, коды), �
     'This account is currently not available', 'результат неизвестен', 'kit-backup', '`rm` по списку не использовать',
     'reference/ssh.md', 'Как включить SSH у хостинга', 'NOT_CHECK_PERMISSIONS', 'Одно согласие — одно действие', 'Окна подтверждения в браузере нет',
     'без `<?php`', 'без `use`', '$dryRun', 'AskUserQuestion', 'inventory.php', 'delete-list.php',
-    'check-files.php', 'md5-check.js', '.claude/scripts/',
+    'check-files.php', 'md5-check.js', '.kit/scripts/',
     'MSYS_NO_PATHCONV=1', "MSYS2_ARG_CONV_EXCL='*'", 'REMOTE HOST IDENTIFICATION HAS CHANGED', 'ssh-keygen -R',
     '`.settings_extra.php`', 'не `cat`', 'не править `sed -i`', 'обе команды (копия и правка)', '`~` не внутри папки сайта',
     '`$allowedMasks`', '`$backupDir`', "`$base = '/'`", "`'*.php.back*'`", 'не `\'*.back*\'`', 'Стоп-лист', 'стоп-лист не править',
@@ -425,7 +491,7 @@ test('visual: сценарий, коды, согласие на установк
   assert.equal(fm.name, 'visual');
   assert.notEqual(fm['disable-model-invocation'], 'true', 'Claude вызывает сам');
   assert.ok(fm.description.length > 40);
-  for (const s of ['${CLAUDE_PLUGIN_ROOT}/scripts/visual.js', '.claude/scripts/visual/pages.json', '`.claude/docs/visual/…`', '`docs/visual/…`', '<папка снимков>/compare-', '${CLAUDE_PLUGIN_ROOT}/scripts/phpstorm-exclude.js', '%LOCALAPPDATA%\\kit\\visual\\deps',
+  for (const s of ['${CLAUDE_PLUGIN_ROOT}/scripts/visual.js', '.kit/scripts/visual/pages.json', '`.kit/visual/…`', '<папка снимков>/compare-', '${CLAUDE_PLUGIN_ROOT}/scripts/phpstorm-exclude.js', '%LOCALAPPDATA%\\kit\\visual\\deps',
     'deps', 'install', 'login', 'discover / catalog/ personal/', 'shoot before', 'check before', 'compare before after-', 'after-10.5a', '--only', '--no-setup', '--env дев',
     'AskUserQuestion', 'run_in_background', 'Пароли вводит только пользователь', '"unsafe": true', 'Excluded Paths', 'noise.json', 'report.html',
     'summary.json', 'Статусы и ошибки', 'через Read', '/kit:step-done', 'NOTES', 'не коммитить и не выкладывать', 'Git Bash', '`.idea` не править']) {
@@ -566,7 +632,7 @@ test('matt: ядро ≤ 12 КБ и справки tracker.md, autonomous.md —
   // 47.8а: только в проекте Мэтта; исполнитель не закрывает шаг; поле session — в файле входящих.
   assert.match(body.trimStart(), /^# [^\n]+\n\n[^\n]*«Система Мэтта: да»[^\n]*не применяй/, 'первая строка тела — только при «Система Мэтта: да»');
   assert.ok(/^Нельзя: коммитить и вызывать \/kit:step-done;/m.test(body), 'исполнителю — без /kit:step-done');
-  assert.ok(body.includes('полю `session` в `.claude/kit-inbox.jsonl`: `--list` его не печатает'), 'где смотреть поле session');
+  assert.ok(body.includes('полю `session` в `.kit/inbox.jsonl`: `--list` его не печатает'), 'где смотреть поле session');
   // Р-3: навыки только по команде — файлом, не инструментом Skill; отказ — пользователь вводит команду.
   assert.match(body, /инструментом Skill не вызывай/, 'Р-3: ядро');
   assert.ok(/^Навыки только по команде — файлом \(путь выше\), инструментом Skill не вызывай/m.test(body), 'Р-3: в задании исполнителю');
