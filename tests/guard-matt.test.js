@@ -135,7 +135,7 @@ test('checkTool: файлы внутри самой папки документ�
 });
 
 // Хук целиком: проекты разных видов.
-const withParams = (params) => makeProject({ '.claude/CLAUDE.md': paramsMd(params), '.claude/docs/progress.md': progressMd() });
+const withParams = (params) => makeProject({ '.claude/CLAUDE.md': paramsMd(params), '.kit/progress.md': progressMd() });
 const matt = (extra = {}) => withParams({ 'Выкладка': 'вручную', 'Система Мэтта': 'да', ...extra });
 
 function hook(dir, tool, toolInput, env = {}) {
@@ -156,7 +156,7 @@ test('guard-matt: чужой и обычный kit-проект — пропус
   const dir = matt();
   // Абсолютный путь системы (с «\» на Windows) и относительный — отказ с подсказкой.
   const abs = reasonOf(hook(dir, 'Write', { file_path: path.join(dir, 'GLOSSARY.md'), content: 'x' }));
-  assert.match(abs, /^\[kit\] Файлы системы Мэтта — в \.claude\/docs\/: глоссарий — GLOSSARY\.md/);
+  assert.match(abs, /^\[kit\] Файлы системы Мэтта — в \.kit\/: глоссарий — GLOSSARY\.md/);
   assert.match(abs, /не обходи его молча: .*отдельной сессии в репозитории claude-kit\.$/, 'подсказка с 3.4.3');
   assert.match(reasonOf(hook(dir, 'Edit', { file_path: 'docs/adr/0001-x.md' })), /^\[kit\] Файлы системы Мэтта/);
   assert.match(reasonOf(hook(dir, 'MultiEdit', { file_path: path.join(dir, '.scratch', 'a', 'issues', '01-x.md') })), /^\[kit\]/);
@@ -164,8 +164,8 @@ test('guard-matt: чужой и обычный kit-проект — пропус
   // Путь со слешами вперёд и в другом регистре (Windows).
   assert.match(reasonOf(hook(dir, 'Write', { file_path: dir.replace(/\\/g, '/').toUpperCase() + '/glossary-map.md' })), /^\[kit\]/);
   // Файлы в документах, в подпапках и вне проекта (другая временная папка) — пропуск.
-  assert.equal(hook(dir, 'Write', { file_path: path.join(dir, '.claude', 'docs', 'GLOSSARY.md') }), '');
-  assert.equal(hook(dir, 'Write', { file_path: '.claude/docs/adr/0001-x.md' }), '');
+  assert.equal(hook(dir, 'Write', { file_path: path.join(dir, '.kit', 'GLOSSARY.md') }), '');
+  assert.equal(hook(dir, 'Write', { file_path: '.kit/adr/0001-x.md' }), '');
   assert.equal(hook(dir, 'Write', { file_path: path.join(dir, 'local', 'docs', 'adr', 'x.md') }), '');
   assert.equal(hook(dir, 'Write', { file_path: path.join(makeProject({ 'a.txt': '' }), 'GLOSSARY.md') }), '');
   assert.equal(hook(dir, 'Write', { file_path: path.join(dir, 'index.php') }), '');
@@ -174,7 +174,7 @@ test('guard-matt: чужой и обычный kit-проект — пропус
   const w = { file_path: 'GLOSSARY.md' };
   assert.equal(hook(withParams({ 'Выкладка': 'вручную' }), 'Write', w), '');
   assert.equal(hook(withParams({ 'Выкладка': 'вручную', 'Система Мэтта': 'нет' }), 'Write', w), '');
-  assert.equal(hook(makeProject({ '.claude/docs/progress.md': progressMd() }), 'Write', w), '');
+  assert.equal(hook(makeProject({ '.kit/progress.md': progressMd() }), 'Write', w), '');
   assert.equal(hook(makeProject({ 'a.txt': '' }), 'Write', w), '');
 });
 
@@ -210,16 +210,16 @@ test('guard-matt: worktree в проекте Мэтта запрещён при 
 test('guard-matt: сессия в worktree приложения — корень и папка сессии проверяются обе', () => {
   const files = {
     '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'вручную', 'Система Мэтта': 'да' }),
-    '.claude/docs/progress.md': progressMd(),
+    '.kit/progress.md': progressMd(),
     '.claude/worktrees/w1/.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'вручную', 'Система Мэтта': 'да' }),
-    '.claude/worktrees/w1/.claude/docs/progress.md': progressMd(),
+    '.claude/worktrees/w1/.kit/progress.md': progressMd(),
   };
   const dir = makeProject(files);
   const wt = path.join(dir, '.claude', 'worktrees', 'w1');
   assert.match(reasonOf(hook(wt, 'Write', { file_path: path.join(wt, 'GLOSSARY.md') })), /^\[kit\]/);
   assert.match(reasonOf(hook(wt, 'Write', { file_path: path.join(dir, 'GLOSSARY.md') })), /^\[kit\]/);
   assert.match(reasonOf(hook(wt, 'Write', { file_path: 'docs/adr/0001-x.md' })), /^\[kit\]/);
-  assert.equal(hook(wt, 'Write', { file_path: path.join(wt, '.claude', 'docs', 'GLOSSARY.md') }), '');
+  assert.equal(hook(wt, 'Write', { file_path: path.join(wt, '.kit', 'GLOSSARY.md') }), '');
   assert.equal(hook(wt, 'Write', { file_path: path.join(wt, 'src', 'index.php') }), '');
 });
 
@@ -234,8 +234,8 @@ test('guard-matt: worktree-сессия приложения — CLAUDE_PROJECT_
   assert.match(reasonOf(run({ file_path: path.join(dir, 'GLOSSARY.md') })), /^\[kit\] Файлы системы Мэтта/);
   assert.match(reasonOf(run({ file_path: 'docs/adr/0001-x.md' })), /^\[kit\]/);
   // Документы worktree и основной папки, код — пропуск.
-  assert.equal(run({ file_path: path.join(wt, '.claude', 'docs', 'GLOSSARY.md') }), '');
-  assert.equal(run({ file_path: path.join(dir, '.claude', 'docs', 'GLOSSARY.md') }), '');
+  assert.equal(run({ file_path: path.join(wt, '.kit', 'GLOSSARY.md') }), '');
+  assert.equal(run({ file_path: path.join(dir, '.kit', 'GLOSSARY.md') }), '');
   assert.equal(run({ file_path: path.join(wt, 'src', 'index.php') }), '');
   // cwd — подпапка worktree: корень — сам worktree, а не подпапка (раунд 1).
   const sub = (toolInput) => hook(path.join(wt, 'src'), 'Write', toolInput, { CLAUDE_PROJECT_DIR: dir });
@@ -253,7 +253,7 @@ test('guard-matt: cwd — подпапка основной папки — ко�
   const dir = matt();
   const docs = path.join(dir, '.claude', 'docs');
   const inDocs = (toolInput) => hook(docs, 'Write', toolInput, { CLAUDE_PROJECT_DIR: dir });
-  // Ложный отказ до раунда 1: cwd=.claude/docs становился корнем, и GLOSSARY.md в документах — «в корне».
+  // Ложный отказ до раунда 1: cwd=.kit становился корнем, и GLOSSARY.md в документах — «в корне».
   assert.equal(inDocs({ file_path: path.join(docs, 'GLOSSARY.md') }), '');
   assert.equal(inDocs({ file_path: path.join(docs, 'adr', '0001-x.md') }), '');
   assert.equal(hook(path.join(dir, 'local'), 'Write', { file_path: path.join(dir, 'local', 'MISSION.md') }, { CLAUDE_PROJECT_DIR: dir }), '');

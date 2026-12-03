@@ -7,7 +7,7 @@ const { makeProject, runScript } = require('./helpers');
 const { paramsMd } = require('./fixtures');
 const { assertNothingLost, SplitError } = require('../plugins/kit/scripts/journal-split');
 
-const J = '.claude/docs/progress.md';
+const J = '.kit/progress.md';
 const journal = (now = '- **Этап:** 3 — третий (начат 2026-10-01); сделан шаг 3.1') => [
   '# Журнал работ — тест', '', '> Ведёт /kit:step-done.', '',
   '## Сейчас', '', now, '- **Следующий шаг:** 3.2 — дальше', '- **Блокеры и открытые вопросы:** блокеров нет', '',
@@ -25,8 +25,8 @@ const journal = (now = '- **Этап:** 3 — третий (начат 2026-10-0
 ].join('\n');
 const project = (text = journal()) => makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }), [J]: text });
 const run = (dir, ...args) => runScript('journal-split.js', { args, cwd: dir });
-const read = (dir, rel) => fs.readFileSync(path.join(dir, '.claude/docs', rel), 'utf8');
-const exists = (dir, rel) => fs.existsSync(path.join(dir, '.claude/docs', rel));
+const read = (dir, rel) => fs.readFileSync(path.join(dir, '.kit', rel), 'utf8');
+const exists = (dir, rel) => fs.existsSync(path.join(dir, '.kit', rel));
 
 test('--migrate: части, закрытые этапы — в stages/, текущий и «Документы», «Прод: не забыть» — в progress.md, оглавление; ни одна строка не потеряна', () => {
   const dir = project();
@@ -118,11 +118,11 @@ test('--migrate: EPERM на двух первых переименованиях
   }
 });
 
-// Все файлы и папки .claude/docs с содержимым файлов.
+// Все файлы и папки .kit с содержимым файлов.
 function tree(dir) {
   const out = {};
   const walk = (rel) => {
-    for (const e of fs.readdirSync(path.join(dir, '.claude/docs', rel), { withFileTypes: true })) {
+    for (const e of fs.readdirSync(path.join(dir, '.kit', rel), { withFileTypes: true })) {
       const r = rel ? rel + '/' + e.name : e.name;
       if (e.isDirectory()) {
         out[r + '/'] = '';
@@ -142,7 +142,7 @@ test('progress.md занят и после повторов — новые ча�
   const before = tree(dir);
   const r = runScript('journal-split.js', { args: ['--migrate'], cwd: dir, env: fakeRenameEnv('all:progress.md') });
   assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /^journal-split: ничего не записано \(\.claude\/docs\/progress\.md занят: EPERM\) — повтори позже$/m);
+  assert.match(r.stderr, /^journal-split: ничего не записано \(\.kit\/progress\.md занят: EPERM\) — повтори позже$/m);
   assert.doesNotMatch(r.stderr, /удалите|частично/);
   assert.deepEqual(tree(dir), before, 'новых частей и папок нет, progress.md прежний');
   const again = run(dir, '--migrate');
@@ -153,7 +153,7 @@ test('progress.md занят и после повторов — новые ча�
   const split = tree(dir);
   const s = runScript('journal-split.js', { args: ['--stage', '3'], cwd: dir, env: fakeRenameEnv('all:progress.md') });
   assert.equal(s.code, 2, s.stdout + s.stderr);
-  assert.match(s.stderr, /ничего не записано \(\.claude\/docs\/progress\.md занят: EPERM\) — повтори позже/);
+  assert.match(s.stderr, /ничего не записано \(\.kit\/progress\.md занят: EPERM\) — повтори позже/);
   assert.deepEqual(tree(dir), split, 'stage-03.md убран');
   assert.equal(run(dir, '--stage', '3').code, 0);
   assert.ok(exists(dir, 'journal/stages/stage-03.md'));

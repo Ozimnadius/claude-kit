@@ -1,7 +1,7 @@
 'use strict';
 // Готовит временный kit-проект для проверки плагина через claude --plugin-dir.
 // Запуск: node tests/integration/make-it-project.js <новая папка> [--old] [--deployment]
-//   без флагов    формат kit 3.0: .claude/docs, журнал по частям, этап 0 со столбцом «Как проверено», план с чек-листом
+//   без флагов    формат kit 4.0: .kit, журнал по частям, этап 0 со столбцом «Как проверено», план с чек-листом
 //   --old         старый формат — для проверки переезда (/kit:project-init): журнал одним файлом в docs/, «Код пишет»
 //   --deployment  .idea/deployment.xml без исключений (сервер ftp, автозаливка) — для хука phpstorm-exclude.js
 const fs = require('fs');
@@ -17,7 +17,7 @@ if (!target || fs.existsSync(target)) {
   process.exit(1);
 }
 const old = args.includes('--old');
-const docs = old ? 'docs' : '.claude/docs';
+const docs = old ? 'docs' : '.kit';
 const dir = path.resolve(target);
 const now = ['- **Этап:** 0 — подготовка (начат 2026-10-16)', '- **Следующий шаг:** 0.2 — проверка плагина', '- **Блокеры и открытые вопросы:** —'].join('\n');
 const params = {
@@ -28,7 +28,7 @@ const params = {
   'PHP': 'C:\\OSPanel\\modules\\PHP-7.4\\php.exe',
   'Журнал': docs + '/progress.md',
   'План выкладки': docs + '/deploy-prod.md',
-  'Не выкладывать': '.idea, .git, .claude',
+  'Не выкладывать': '.idea, .git, .claude, .kit',
 };
 const journal = old ? {
   [docs + '/progress.md']: progressMd(now) + [

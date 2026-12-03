@@ -28,7 +28,7 @@ test('hooks.json: SessionStart запускает phpstorm-exclude.js --hook р�
 });
 
 test('--hook: kit-exec.php (файл-канал /kit:server) не исключается из выкладки — иначе PhpStorm не залил бы его на сервер', () => {
-  const dir = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: BETA });
+  const dir = makeProject({ '.kit/progress.md': progressMd(), [XML]: BETA });
   const r = hook(dir);
   assert.equal(r.code, 0);
   assert.ok(!xmlOf(dir).includes('kit-exec'));
@@ -40,14 +40,14 @@ test('--hook: вне kit-проекта и без настроек выклад�
   assert.equal(r.code, 0);
   assert.equal(r.stdout, '');
   assert.equal(xmlOf(foreign), NO_BLOCK);
-  const noIdea = hook(makeProject({ '.claude/docs/progress.md': progressMd() }));
+  const noIdea = hook(makeProject({ '.kit/progress.md': progressMd() }));
   assert.equal(noIdea.stdout, '');
-  const noComponent = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: '<project version="4" />\n' });
+  const noComponent = makeProject({ '.kit/progress.md': progressMd(), [XML]: '<project version="4" />\n' });
   assert.equal(hook(noComponent).stdout, '');
 });
 
 test('--hook (beta) — дописаны .claude и служебные папки superpowers, systemMessage с сервером и подсказкой; повтор — тишина', () => {
-  const dir = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: BETA });
+  const dir = makeProject({ '.kit/progress.md': progressMd(), [XML]: BETA });
   const r = hook(dir);
   assert.equal(r.code, 0);
   const line = '[kit] Исключения PhpStorm: добавлено «ftp» — .claude, .superpowers, .worktrees, docs/superpowers. Если PhpStorm открыт и не подхватил — File → Reload All from Disk.';
@@ -61,7 +61,7 @@ test('--hook (beta) — дописаны .claude и служебные папк�
 });
 
 test('--hook: новая раскладка — папка документов внутри .claude не добавляется; «Не выкладывать» — только простые пути', () => {
-  const md = paramsMd({ 'Не выкладывать': '.idea, .git, .claude, ./local/modules, /bitrix/, *.back*, upload/ (кроме upload/docs/), C:\\x, ../y, ./.claude' });
+  const md = paramsMd({ 'Журнал': '.claude/docs/progress.md', 'Не выкладывать': '.idea, .git, .claude, ./local/modules, /bitrix/, *.back*, upload/ (кроме upload/docs/), C:\\x, ../y, ./.claude' });
   const dir = makeProject({ '.claude/CLAUDE.md': md, '.claude/docs/progress.md': progressMd(), [XML]: NO_BLOCK });
   const r = hook(dir);
   assert.match(msg(r), /добавлено «ftp» — \.idea, \.git, \.claude, local\/modules, bitrix, \.superpowers, \.worktrees, docs\/superpowers\./);
@@ -69,7 +69,7 @@ test('--hook: новая раскладка — папка документов 
 });
 
 test('--hook: неразобранный файл — systemMessage-предупреждение, файл не тронут, код 0', () => {
-  const dir = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: BROKEN });
+  const dir = makeProject({ '.kit/progress.md': progressMd(), [XML]: BROKEN });
   const r = hook(dir);
   assert.equal(r.code, 0);
   assert.match(msg(r), /^\[kit\] Исключения PhpStorm: \.idea\/deployment\.xml не разобран \(нет <\/paths> у сервера «ftp»\)/);
@@ -80,7 +80,7 @@ test('--hook: неразобранный файл — systemMessage-предуп
 test('запись не удалась (файл только для чтения) — предупреждение с путями, временного файла нет; без --hook — код 2', {
   skip: process.platform !== 'win32' && 'на POSIX rename поверх файла только для чтения проходит — сбой записи так не смоделировать',
 }, () => {
-  const dir = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: NO_BLOCK });
+  const dir = makeProject({ '.kit/progress.md': progressMd(), [XML]: NO_BLOCK });
   const file = path.join(dir, XML);
   fs.chmodSync(file, 0o444);
   try {
@@ -99,8 +99,8 @@ test('запись не удалась (файл только для чтени�
 });
 
 test('--hook в git worktree (.claude/worktrees/<имя>) — исключения основной папки по её параметрам', () => {
-  const main = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: NO_BLOCK });
-  const wt = writeFiles(path.join(main, '.claude', 'worktrees', 'brave-turing-1a2b3c'), { '.claude/docs/progress.md': progressMd(), 'index.php': '' });
+  const main = makeProject({ '.kit/progress.md': progressMd(), [XML]: NO_BLOCK });
+  const wt = writeFiles(path.join(main, '.claude', 'worktrees', 'brave-turing-1a2b3c'), { '.kit/progress.md': progressMd(), 'index.php': '' });
   const r = hook(wt);
   assert.match(msg(r), /добавлено «ftp» — \.idea, \.git, \.claude, \.superpowers, \.worktrees, docs\/superpowers\./);
   assert.deepEqual(excluded(main), ['.idea', '.git', '.claude', ...TOOLS]);
@@ -111,10 +111,11 @@ test('--hook в git worktree (.claude/worktrees/<имя>) — исключени
 });
 
 // «Документы на сервере: да» (zeta): на сервер уезжают только .claude/docs, CLAUDE.md и .htaccess.
+// До перевода исключений на .kit (51.4) журнал kit 3.x задан явно параметром.
 const DENY = fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'htaccess-deny'), 'utf8');
 const OWN_DENY = 'Require all denied\n';
 const docsProject = (extra = {}) => ({
-  '.claude/CLAUDE.md': paramsMd({ 'Документы на сервере': 'да', ...extra }),
+  '.claude/CLAUDE.md': paramsMd({ 'Документы на сервере': 'да', 'Журнал': '.claude/docs/progress.md', ...extra }),
   '.claude/.htaccess': OWN_DENY,
   '.claude/docs/progress.md': progressMd(),
   '.claude/agents/x.md': '',
@@ -261,7 +262,7 @@ function withRename(act, fn) {
 }
 
 test('запись: EPERM дважды, затем переименование проходит — исключения добавлены, временного файла нет (47.8в)', () => {
-  const dir = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: BETA });
+  const dir = makeProject({ '.kit/progress.md': progressMd(), [XML]: BETA });
   const r = withRename((n) => (n <= 2 ? 'fail' : 'ok'), (calls) => {
     const res = runExclude(dir, { hook: true });
     assert.equal(calls(), 3);
@@ -274,15 +275,15 @@ test('запись: EPERM дважды, затем переименование 
 });
 
 test('запись не удалась, но исключения уже на месте (их записала соседняя сессия) — тишина, код 0; не на месте — «не удалось записать», как раньше (47.8в)', () => {
-  const dir = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: BETA });
+  const dir = makeProject({ '.kit/progress.md': progressMd(), [XML]: BETA });
   const quiet = withRename(() => 'neighbour', () => runExclude(dir, { hook: true }));
   assert.deepEqual(quiet, { code: 0, lines: [] });
   assert.deepEqual(excluded(dir).slice(-4), ['.claude', ...TOOLS]);
-  const cliQuiet = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: BETA });
+  const cliQuiet = makeProject({ '.kit/progress.md': progressMd(), [XML]: BETA });
   const c = withRename(() => 'neighbour', () => runExclude(cliQuiet, {}));
   assert.equal(c.code, 0);
   assert.doesNotMatch(c.lines.join('\n'), /не удалось записать/);
-  const other = makeProject({ '.claude/docs/progress.md': progressMd(), [XML]: BETA });
+  const other = makeProject({ '.kit/progress.md': progressMd(), [XML]: BETA });
   const loud = withRename(() => 'fail', (calls) => {
     const res = runExclude(other, { hook: true });
     assert.equal(calls(), 6, 'первая попытка и 5 повторов');

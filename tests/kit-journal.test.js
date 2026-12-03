@@ -7,12 +7,12 @@ const { makeProject, runScript } = require('./helpers');
 const { paramsMd } = require('./fixtures');
 const { getSection, parseTable } = require('../plugins/kit/scripts/lib/md');
 
-const J = '.claude/docs/progress.md';
-const D = '.claude/docs/journal/decisions.md';
-const B = '.claude/docs/journal/bugs.md';
-const RF = '.claude/docs/journal/reference.md';
-const P = '.claude/docs/deploy-prod.md';
-const PLAN = '.claude/docs/work/plan-x.md';
+const J = '.kit/progress.md';
+const D = '.kit/journal/decisions.md';
+const B = '.kit/journal/bugs.md';
+const RF = '.kit/journal/reference.md';
+const P = '.kit/deploy-prod.md';
+const PLAN = '.kit/work/plan-x.md';
 
 const STAGE36 = '| Шаг | Статус | Что сделано | Как проверено |\n|---|---|---|---|\n| 36.1 | ✅ | спек и план | согласовано |\n| 36.3 | ⏳ | третий | |';
 const PROGRESS = [
@@ -55,9 +55,9 @@ function project(params = {}, files = {}) {
   return makeProject({
     '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий', 'Окружение': 'прод', 'Выкладка': 'вручную', ...params }),
     [J]: PROGRESS, [D]: DECISIONS, [B]: BUGS, [RF]: REFERENCE, [P]: DEPLOY_PLAN,
-    '.claude/docs/journal/stages/stage-35.md': '# тест — этап 35\n\n## Этап 35 — прошлый этап\n\n| Шаг | Статус | Что сделано | Как проверено |\n|---|---|---|---|\n| 35.1 | ✅ | а | б |\n',
+    '.kit/journal/stages/stage-35.md': '# тест — этап 35\n\n## Этап 35 — прошлый этап\n\n| Шаг | Статус | Что сделано | Как проверено |\n|---|---|---|---|\n| 35.1 | ✅ | а | б |\n',
     [PLAN]: '# План\n\n## Чек-лист\n\n- [x] 36.1 — спек\n- [ ] 36.2 — второй\n- [ ] 36.3 — третий\n- [ ] 36.4 — четвёртый\n',
-    '.claude/docs/work/spec-x.md': '# Спек\n\nТекст без чек-листа.\n',
+    '.kit/work/spec-x.md': '# Спек\n\nТекст без чек-листа.\n',
     ...files,
   });
 }
@@ -79,7 +79,7 @@ function snapshot(dir) {
       else out[r] = read(dir, r);
     }
   };
-  walk('.claude');
+  for (const top of ['.claude', '.kit']) if (fs.existsSync(path.join(dir, top))) walk(top);
   return out;
 }
 
@@ -91,7 +91,7 @@ test('строка шага: 36.2 встаёт между 36.1 и 36.3; 36.3 ✅
   assert.deepEqual(rows.map((x) => x['Шаг']), ['36.1', '36.2', '36.3']);
   assert.deepEqual(rows[1], { 'Шаг': '36.2', 'Статус': '✅', 'Что сделано': 'второй сделан', 'Как проверено': 'тесты' });
   assert.ok(r.stdout.startsWith('## Сейчас\n'), r.stdout);
-  assert.match(r.stdout, /\nИзменены файлы:\n(".+"\n)*"\.claude\/docs\/progress\.md"\n/);
+  assert.match(r.stdout, /\nИзменены файлы:\n(".+"\n)*"\.kit\/progress\.md"\n/);
   const r2 = run(dir, blocks({ ...BASE, STEP: '36.3', SUMMARY: 'третий сделан', CHECK: 'проверено', NEXT: '36.4 — четвёртый' }));
   assert.equal(r2.code, 0, r2.stdout + r2.stderr);
   rows = stageRows(dir, 36);
@@ -235,7 +235,7 @@ test('старый формат — код 2 и сообщение о перее
   const before = snapshot(old);
   const r = run(old, blocks(BASE));
   assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /в старом формате \(Окружение: дев\+прод\) — до работы предложи пользователю \/kit:project-init: переезд на формат kit 3\.0/);
+  assert.match(r.stderr, /в старом формате \(Окружение: дев\+прод\) — до работы предложи пользователю \/kit:project-init: переезд на формат kit 4.0/);
   assert.deepEqual(snapshot(old), before);
   const dir = project();
   const clean = snapshot(dir);
@@ -245,6 +245,21 @@ test('старый формат — код 2 и сообщение о перее
   assert.equal(run(dir, blocks({ ...BASE, STATUS: 'готово' })).code, 4);
   assert.equal(run(dir, blocks({ ...BASE, SUMMARY: '' })).code, 4);
   assert.deepEqual(snapshot(dir), clean);
+});
+
+test('журнал в .claude/docs (kit 3.x) - код 2 «журнал не в .kit», файлы не изменились (51.2)', () => {
+  const kit = project();
+  const files = { '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий', 'Окружение': 'прод', 'Выкладка': 'вручную', 'Журнал': '.claude/docs/progress.md' }) };
+  for (const [rel, text] of Object.entries(snapshot(kit))) if (rel.startsWith('.kit/')) files[rel.replace(/^\.kit\//, '.claude/docs/')] = text;
+  const withParam = makeProject(files);
+  const noParam = makeProject({ ...files, '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }) });
+  for (const [dir, msg] of [[withParam, /журнал не в \.kit/], [noParam, /журнал не в \.kit/]]) {
+    const before = snapshot(dir);
+    const r = run(dir, blocks(BASE));
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, msg);
+    assert.deepEqual(snapshot(dir), before);
+  }
 });
 
 test('шаг этапа, уже перенесённого в journal/stages, — код 2, файлы не изменились', () => {
@@ -282,13 +297,13 @@ test('журнал с CRLF: после правки переводы строк 
 
 test('последний шаг этапа: план перенесён в архив (DOCS «было …») и галочка ставится в нём в том же вызове', () => {
   const dir = project();
-  fs.mkdirSync(path.join(dir, '.claude/docs/archive'));
-  fs.renameSync(path.join(dir, PLAN), path.join(dir, '.claude/docs/archive/plan-x.md'));
+  fs.mkdirSync(path.join(dir, '.kit/archive'));
+  fs.renameSync(path.join(dir, PLAN), path.join(dir, '.kit/archive/plan-x.md'));
   const r = run(dir, blocks({ ...BASE, STEP: '36.4', SUMMARY: 'последний', NEXT: '—',
     DOCS: ['archive/plan-x.md (было work/plan-x.md) — план этапа 36 — готово, этап 36 (2026-10-20)'] }));
   assert.equal(r.code, 0, r.stdout + r.stderr);
-  assert.ok(read(dir, '.claude/docs/archive/plan-x.md').includes('- [x] 36.4 — четвёртый'));
-  assert.ok(r.stdout.includes('".claude/docs/archive/plan-x.md"'), r.stdout);
+  assert.ok(read(dir, '.kit/archive/plan-x.md').includes('- [x] 36.4 — четвёртый'));
+  assert.ok(r.stdout.includes('".kit/archive/plan-x.md"'), r.stdout);
 });
 
 test('текущий этап начат при kit 2.x — столбец «Коммит»: новая строка с пустой ячейкой, заполненные не тронуты', () => {
@@ -378,7 +393,7 @@ test('журнал не переименовался и после повтор�
   for (const f of written) assert.equal(read(dir, f.slice(1, -1)), read(plain, f.slice(1, -1)), f + ' уже записан');
   assert.doesNotMatch(r.stderr, /ничего не записано/);
   assert.equal(read(dir, J), PROGRESS, 'журнал прежний');
-  assert.deepEqual(fs.readdirSync(path.join(dir, '.claude/docs')).filter((f) => f.includes('kit-tmp')), [], 'временных файлов нет');
+  assert.deepEqual(fs.readdirSync(path.join(dir, '.kit')).filter((f) => f.includes('kit-tmp')), [], 'временных файлов нет');
   const again = run(dir, WITH_DECISION);
   assert.equal(again.code, 0, again.stdout + again.stderr);
   assert.deepEqual(snapshot(dir), snapshot(plain));

@@ -79,8 +79,9 @@ function fakeDeps(pwSource = FAKE_PW) {
 const fakeEnv = (pwSource) => ({ KIT_VISUAL_HOME: tmpDir('kit-visual-home-'), KIT_VISUAL_DEPS: fakeDeps(pwSource) });
 
 // Новая раскладка (с 2.3.0): снимки — в .claude/docs/visual; .claude — в «Не выкладывать».
+// До перевода visual на .kit (51.4, 51.5) журнал kit 3.x задан явно параметром.
 const VIS = ['.claude', 'docs', 'visual'];
-const PARAMS = { 'Режим': 'bitrix', 'Прод': 'https://beta.example.com', 'Не выкладывать': '.idea, .git, .claude' };
+const PARAMS = { 'Режим': 'bitrix', 'Прод': 'https://beta.example.com', 'Журнал': '.claude/docs/progress.md', 'Не выкладывать': '.idea, .git, .claude' };
 const PAGES = { contexts: { guest: { pages: [{ name: 'home', url: '/' }] }, admin: { auth: true, pages: [{ name: 'order', url: '/order/' }] } } };
 
 function png(w, h, dots = []) {

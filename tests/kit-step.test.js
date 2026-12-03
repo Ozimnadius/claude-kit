@@ -124,6 +124,13 @@ test('старый формат — код 2 и сообщение о перее
   assert.equal(step(repo(), ['36.5', 'лишний']).code, 4);
 });
 
+test('журнал в .claude/docs без параметра «Журнал» - код 2 о переезде на kit 4.0, а не «журнала нет» (51.2)', () => {
+  const r = step(gitRepo({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }), ...journalFiles(undefined, '.claude/docs') }));
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /журнал не в \.kit\) — до работы предложи пользователю \/kit:project-init: переезд на формат kit 4\.0/);
+  assert.doesNotMatch(r.stderr, /журнала .* нет/);
+});
+
 test('«Claude по SSH» без параметра «SSH прод» — код 2: сухой прогон ssh-deploy.js не прошёл, шаг не закрыть (финальная проверка, I3)', () => {
   const dir = repo({ 'Выкладка': 'Claude по SSH' });
   writeFiles(dir, { 'a.php': '2' });

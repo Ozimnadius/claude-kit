@@ -121,13 +121,14 @@ function main(argv) {
     console.error('kit-step: не kit-проект — нужен /kit:project-init');
     return 2;
   }
-  if (!info.hasJournal) {
-    console.error(`kit-step: журнала ${info.journalRel} нет — нужен /kit:project-init`);
-    return 2;
-  }
+  // Старый формат - раньше «журнала нет»: без параметра «Журнал» журнал в .claude/docs - это переезд, а не пустой проект.
   const signs = oldFormat(info);
   if (signs.length) {
     console.error('kit-step: ' + oldFormatText(signs));
+    return 2;
+  }
+  if (!info.hasJournal) {
+    console.error(`kit-step: журнала ${info.journalRel} нет — нужен /kit:project-init`);
     return 2;
   }
   const deploy = deployLines(info, cwd);

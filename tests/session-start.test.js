@@ -35,7 +35,7 @@ test('чужой проект — тишина', () => {
 test('alpha: «Сейчас», общие правила, Always и «код пишет Claude»', () => {
   const r = run(makeProject({ '.claude/CLAUDE.md': ALPHA_CLAUDE_MD, ...journalFiles() }));
   assert.equal(r.code, 0);
-  assert.match(r.stdout, /## Сейчас \(из \.claude\/docs\/progress\.md\)/);
+  assert.match(r.stdout, /## Сейчас \(из \.kit\/progress\.md\)/);
   assert.match(r.stdout, /1\.2 — инвентаризация на проде/);
   assert.match(r.stdout, /\/kit:step-done/);
   assert.match(r.stdout, /AskUserQuestion/);
@@ -48,8 +48,8 @@ test('alpha: «Сейчас», общие правила, Always и «код п�
 
 test('superpowers по правилам kit: правило всегда, с путём к шаблону спеки; ветки и worktree — только при автозаливке', () => {
   const md = paramsMd({ 'Код пишет': 'Claude', 'Выкладка': 'PhpStorm Always' });
-  const alpha = run(makeProject({ '.claude/CLAUDE.md': md, '.claude/docs/progress.md': progressMd() })).stdout;
-  assert.match(alpha, /- Superpowers по правилам kit: спеки и планы — в \.claude\/docs\/work\/ \(spec-<тема>\.md по шаблону .*\/skills\/project-init\/templates\/spec\.md, plan-<тема>\.md с разделом «Чек-лист» в начале: строка на задачу «- \[ \] N\.M — …», шаги внутри задач — без чекбоксов\), не в docs\/superpowers\//);
+  const alpha = run(makeProject({ '.claude/CLAUDE.md': md, '.kit/progress.md': progressMd() })).stdout;
+  assert.match(alpha, /- Superpowers по правилам kit: спеки и планы — в \.kit\/work\/ \(spec-<тема>\.md по шаблону .*\/skills\/project-init\/templates\/spec\.md, plan-<тема>\.md с разделом «Чек-лист» в начале: строка на задачу «- \[ \] N\.M — …», шаги внутри задач — без чекбоксов\), не в docs\/superpowers\//);
   assert.match(alpha, /коммит только через \/kit:step-done; задача плана = шаг kit N\.M/);
   const tpl = /по шаблону (\S+?), plan/.exec(alpha)[1];
   assert.ok(require('fs').existsSync(tpl), 'шаблон есть: ' + tpl);
@@ -60,10 +60,10 @@ test('superpowers по правилам kit: правило всегда, с п�
 
 test('журнал по частям: строка о journal/ — только если папка есть', () => {
   const md = paramsMd({ 'Код пишет': 'Claude', 'Выкладка': 'вручную' });
-  const split = run(makeProject({ '.claude/CLAUDE.md': md, '.claude/docs/progress.md': progressMd(), '.claude/docs/journal/decisions.md': '# решения\n' })).stdout;
-  assert.ok(split.includes('- Журнал по частям: решения — .claude/docs/journal/decisions.md, баги — .claude/docs/journal/bugs.md, '
-    + 'справочник и материалы заказчика — .claude/docs/journal/reference.md, закрытые этапы — .claude/docs/journal/stages/; ищи и там.'), split);
-  const single = run(makeProject({ '.claude/CLAUDE.md': md, '.claude/docs/progress.md': progressMd() })).stdout;
+  const split = run(makeProject({ '.claude/CLAUDE.md': md, '.kit/progress.md': progressMd(), '.kit/journal/decisions.md': '# решения\n' })).stdout;
+  assert.ok(split.includes('- Журнал по частям: решения — .kit/journal/decisions.md, баги — .kit/journal/bugs.md, '
+    + 'справочник и материалы заказчика — .kit/journal/reference.md, закрытые этапы — .kit/journal/stages/; ищи и там.'), split);
+  const single = run(makeProject({ '.claude/CLAUDE.md': md, '.kit/progress.md': progressMd() })).stdout;
   assert.doesNotMatch(single, /Журнал по частям/);
 });
 
@@ -85,9 +85,9 @@ test('git worktree в .claude/worktrees/ при PhpStorm Always — предуп
 
 test('старый формат — правило о переезде с признаками через «; »; правил автозаливки по старому значению нет (с 3.0.0)', () => {
   const md = paramsMd({ 'Окружение': 'дев+прод', 'Выкладка': 'вручную; дев — PhpStorm Always' });
-  const out = run(makeProject({ '.claude/CLAUDE.md': md, '.claude/docs/progress.md': progressMd() })).stdout;
+  const out = run(makeProject({ '.claude/CLAUDE.md': md, '.kit/progress.md': progressMd() })).stdout;
   assert.ok(out.includes('- Журнал или параметры в старом формате (журнал одним файлом; Окружение: дев+прод; Выкладка: вручную; дев — PhpStorm Always) '
-    + '— до работы предложи пользователю /kit:project-init: переезд на формат kit 3.0.\n'), out);
+    + '— до работы предложи пользователю /kit:project-init: переезд на формат kit 4.0.\n'), out);
   assert.doesNotMatch(out, /Автозаливка на дев|любое сохранение в проекте сразу уходит/);
 });
 
@@ -110,41 +110,45 @@ test('проверка результата на сервере — только
 });
 
 test('только журнал — подсказка про /kit:project-init', () => {
-  const r = run(makeProject({ '.claude/docs/progress.md': progressMd() }));
+  const r = run(makeProject({ '.kit/progress.md': progressMd() }));
   assert.match(r.stdout, /## Сейчас/);
   assert.match(r.stdout, /нет раздела «Параметры для агентов» — предложи пользователю \/kit:project-init/);
 });
 
 test('только параметры, журнала нет', () => {
   const r = run(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }) }));
-  assert.match(r.stdout, /Журнала \.claude\/docs\/progress\.md нет/);
+  assert.match(r.stdout, /Журнала \.kit\/progress\.md нет/);
   assert.match(r.stdout, /Правила процесса/);
   assert.doesNotMatch(r.stdout, /в старом формате/, 'журнала ещё нет — это не старый формат');
 });
 
 test('длинное «Сейчас» обрезается', () => {
-  const r = run(makeProject({ '.claude/docs/progress.md': progressMd('- **Этап:** ' + 'я'.repeat(10000)) }));
-  assert.match(r.stdout, /обрезано — полностью в \.claude\/docs\/progress\.md/);
+  const r = run(makeProject({ '.kit/progress.md': progressMd('- **Этап:** ' + 'я'.repeat(10000)) }));
+  assert.match(r.stdout, /обрезано — полностью в \.kit\/progress\.md/);
   assert.ok(r.stdout.length < 8000, 'длина ' + r.stdout.length);
 });
 
 test('CLAUDE_PROJECT_DIR важнее cwd; мусор на stdin не ломает хук', () => {
-  const dir = makeProject({ '.claude/docs/progress.md': progressMd() });
+  const dir = makeProject({ '.kit/progress.md': progressMd() });
   const r = runScript('session-start.js', { input: 'не json', env: { CLAUDE_PROJECT_DIR: dir } });
   assert.equal(r.code, 0);
   assert.match(r.stdout, /## Сейчас/);
 });
 
-test('документы — правило про .claude/docs без подсказки о переезде; журнал в docs/ — правило старого формата (с 3.0.0)', () => {
+test('документы — правило про .kit без подсказки о переезде; журнал в docs/ или .claude/docs — правило старого формата (с 4.0.0)', () => {
   const md = paramsMd({ 'Режим': 'bitrix', 'Выкладка': 'вручную' });
   const fresh = run(makeProject({ '.claude/CLAUDE.md': md, ...journalFiles() }));
-  assert.match(fresh.stdout, /## Сейчас \(из \.claude\/docs\/progress\.md\)/);
-  assert.ok(fresh.stdout.includes('- Документы проекта — в .claude/docs/: планы, спеки, чек-листы, материалы — в work/, готовое — в archive/, '
+  assert.match(fresh.stdout, /## Сейчас \(из \.kit\/progress\.md\)/);
+  assert.ok(fresh.stdout.includes('- Документы проекта — в .kit/: планы, спеки, чек-листы, материалы — в work/, готовое — в archive/, '
     + 'реестр — раздел «Документы» журнала; новый документ — строкой DOCS в /kit:step-done.\n'), fresh.stdout);
-  assert.doesNotMatch(fresh.stdout, /Переезд в \.claude\/docs/);
+  assert.doesNotMatch(fresh.stdout, /Переезд в \.kit/);
   const old = run(makeProject({ '.claude/CLAUDE.md': md, ...journalFiles(undefined, 'docs') }));
-  assert.match(old.stdout, /- Журнал или параметры в старом формате \(журнал не в \.claude\/docs\) — до работы предложи пользователю \/kit:project-init: переезд на формат kit 3\.0\./);
-  assert.doesNotMatch(old.stdout, /Переезд в \.claude\/docs/);
+  assert.match(old.stdout, /- Журнал или параметры в старом формате \(журнал не в \.kit\) — до работы предложи пользователю \/kit:project-init: переезд на формат kit 4\.0\./);
+  assert.doesNotMatch(old.stdout, /Переезд в \.kit/);
+  for (const params of [md, paramsMd({ 'Режим': 'bitrix', 'Выкладка': 'вручную', 'Журнал': '.claude/docs/progress.md' })]) {
+    const kit3 = run(makeProject({ '.claude/CLAUDE.md': params, ...journalFiles(undefined, '.claude/docs') }));
+    assert.match(kit3.stdout, /- Журнал или параметры в старом формате \(журнал не в \.kit\) — до работы предложи пользователю \/kit:project-init: переезд на формат kit 4\.0\./);
+  }
   assert.equal(run(makeProject({ 'index.php': '' })).stdout, '', 'вне kit-проекта — тишина');
 });
 
@@ -171,21 +175,21 @@ test('«Claude по SSH»: правило заливки в /kit:step-done, «К
 
 test('«Claude по SSH», а в deployment.xml автозаливка — предупреждение; без Always и при «PhpStorm Always» — нет', () => {
   const md = paramsMd({ 'Код пишет': 'Claude', 'Выкладка': 'Claude по SSH' });
-  const base = { '.claude/CLAUDE.md': md, '.claude/docs/progress.md': progressMd() };
+  const base = { '.claude/CLAUDE.md': md, '.kit/progress.md': progressMd() };
   const on = run(makeProject({ ...base, '.idea/deployment.xml': XML })).stdout;
   assert.match(on, /в PhpStorm включена автозаливка .*уедут на сервер дважды/);
   assert.match(on, /Tools → Deployment → Automatic Upload/);
   const off = run(makeProject({ ...base, '.idea/deployment.xml': XML.replace(' autoUpload="Always"', '') })).stdout;
   assert.doesNotMatch(off, /уедут на сервер дважды/);
-  const always = run(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'PhpStorm Always' }), '.claude/docs/progress.md': progressMd(),
+  const always = run(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'PhpStorm Always' }), '.kit/progress.md': progressMd(),
     '.idea/deployment.xml': XML })).stdout;
   assert.doesNotMatch(always, /уедут на сервер дважды/, 'при PhpStorm Always автозаливка — норма');
 });
 
 test('PhpStorm Always при «Окружение: дев» — сохранение уходит на дев-сервер; при «прод» — на сервер', () => {
-  const dev = run(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'PhpStorm Always', 'Окружение': 'дев' }), '.claude/docs/progress.md': progressMd() })).stdout;
+  const dev = run(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'PhpStorm Always', 'Окружение': 'дев' }), '.kit/progress.md': progressMd() })).stdout;
   assert.match(dev, /- Выкладка: PhpStorm Always — любое сохранение в проекте сразу уходит на дев-сервер\./);
-  const prod = run(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'PhpStorm Always', 'Окружение': 'прод' }), '.claude/docs/progress.md': progressMd() })).stdout;
+  const prod = run(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'PhpStorm Always', 'Окружение': 'прод' }), '.kit/progress.md': progressMd() })).stdout;
   assert.match(prod, /- Выкладка: PhpStorm Always — любое сохранение в проекте сразу уходит на сервер\./);
 });
 
@@ -200,7 +204,7 @@ test('версия kit: совпала — тихо, иначе напомина
   assert.match(at('0.0.1').user, new RegExp('Проект настроен на kit 0\.0\.1, установлен ' + VERSION.replace(/\./g, '\.') + ' — запустите /kit:project-init'));
   assert.match(at('99.0.0').user, /Проект настроен на kit 99\.0\.0, а установлен более старый .+ — обновите плагин/);
   assert.match(at('3.x').user, /Проект настроен на kit 3\.x, установлен/, 'не разобрана — тоже расхождение');
-  const noParams = run(makeProject({ '.claude/docs/progress.md': progressMd() }));
+  const noParams = run(makeProject({ '.kit/progress.md': progressMd() }));
   assert.equal(noParams.user, '', 'нет раздела параметров — своё правило, без напоминания');
 });
 
@@ -219,7 +223,7 @@ function pluginsOn(dir, over = {}) {
   return { KIT_PLUGINS_FILE: file };
 }
 
-const mattFiles = (params = MATT_PARAMS) => ({ '.claude/CLAUDE.md': paramsMd(params), '.claude/docs/progress.md': progressMd() });
+const mattFiles = (params = MATT_PARAMS) => ({ '.claude/CLAUDE.md': paramsMd(params), '.kit/progress.md': progressMd() });
 
 test('проект Мэтта с плагином: правила Мэтта и места файлов, без правил superpowers', () => {
   const dir = makeProject(mattFiles());
@@ -237,7 +241,7 @@ test('проект Мэтта с плагином: правила Мэтта и 
   assert.ok(path.isAbsolute(script) && fs.existsSync(script), 'скрипт есть: ' + script);
   // Места файлов — по папке документов проекта. MATT_PARAMS — Always без «Окружение» (это прод): оговорки про варианты
   // на страницах сайта нет, её место заняла строка «Здесь правки сразу на проде» (47.8д); трекер — в строке навыков.
-  assert.ok(ctx.includes(mattFilesLine('.claude/docs', true)), ctx);
+  assert.ok(ctx.includes(mattFilesLine('.kit', true)), ctx);
   assert.ok(ctx.includes('implement-spec не используется; трекер — локальные файлы по '), ctx);
   assert.doesNotMatch(ctx, /трекер задач — эти локальные файлы|setup-matt-pocock-skills не используются/, 'старый текст 3.3.0 до 47.8д');
   // Строка шаблона про superpowers в правилах проекта (.claude/CLAUDE.md до 47.8а) здесь не действует.
@@ -315,16 +319,16 @@ test('проект Мэтта (47.8д): без веток и worktree при л�
 test('проект Мэтта (47.8д): при Always и «Окружение» не «дев» — prototype только HTML-файл в work/; иначе — оговорка в строке мест файлов', () => {
   for (const env of [undefined, 'прод', 'Прод ', 'дев+прод']) {
     const ctx = mattCtx(env === undefined ? {} : { 'Окружение': env });
-    assert.ok(ctx.includes(mattProdLine('.claude/docs')), String(env) + '\n' + ctx);
+    assert.ok(ctx.includes(mattProdLine('.kit')), String(env) + '\n' + ctx);
     assert.ok(ctx.includes('Без пользователя здесь не работай.'), String(env));
-    assert.ok(ctx.includes(mattFilesLine('.claude/docs', true)), String(env));
+    assert.ok(ctx.includes(mattFilesLine('.kit', true)), String(env));
     assert.ok(ctx.indexOf('- Здесь правки сразу на проде') > ctx.indexOf('- Файлы системы Мэтта'), 'после строки мест файлов');
   }
   for (const over of [{ 'Окружение': 'дев' }, { 'Выкладка': 'вручную' }, { 'Выкладка': 'Claude по SSH' }, { 'Выкладка': 'вручную', 'Окружение': 'прод' }]) {
     const ctx = mattCtx(over);
     const what = JSON.stringify(over);
     assert.doesNotMatch(ctx, /Здесь правки сразу на проде|маршрута \/prototype\/|Без пользователя здесь не работай/, what);
-    assert.ok(ctx.includes(mattFilesLine('.claude/docs', false)), what + '\n' + ctx);
+    assert.ok(ctx.includes(mattFilesLine('.kit', false)), what + '\n' + ctx);
   }
   assert.doesNotMatch(mattCtx({ 'Выкладка': 'вручную' }), /При PhpStorm Always файлы с диска/, '«вручную» — без строки Always');
 });
@@ -375,10 +379,10 @@ test('проект Мэтта (47.8д): худший случай — additional
   // выкладка — Always на прод из worktree или «Claude по SSH» с автозаливкой.
   const now = '- **Этап:** ' + 'вопрос к заказчику о выгрузке остатков; '.repeat(150);
   const journal = {
-    '.claude/docs/progress.md': ['# Журнал работ — тест', '', '## Сейчас', '', now, '', '## Этап 1 — изучение', '',
+    '.kit/progress.md': ['# Журнал работ — тест', '', '## Сейчас', '', now, '', '## Этап 1 — изучение', '',
       '| Шаг | Статус | Что сделано |', '|---|---|---|', '| 1.1 | ✅ | тест |', ''].join('\n'),
-    '.claude/docs/journal/decisions.md': '# Решения\n\n| Дата | Решение |\n|---|---|\n| 2026-10-01 | тест |\n',
-    '.claude/docs/work/catalog-build/issues/07-price-filter.md': '# тикет\n',
+    '.kit/journal/decisions.md': '# Решения\n\n| Дата | Решение |\n|---|---|\n| 2026-10-01 | тест |\n',
+    '.kit/work/catalog-build/issues/07-price-filter.md': '# тикет\n',
   };
   const params = { 'Система Мэтта': 'да', 'Окружение': 'дев+прод', 'Прод': 'https://shop.example.com' };
   const main = makeProject();
@@ -473,12 +477,12 @@ test('обычный kit-проект: строк Мэтта нет, superpowers
 
 test('плагин Мэтта 9.9.9 при большой работе — строка «проверены на 1.3.1» для Claude, не пользователю; без work/*/issues/ — строки нет', () => {
   const warn = /- Плагин Мэтта обновился: правила kit проверены на 1\.3\.1, стоит 9\.9\.9 — если навык ведёт себя не так, как в \/kit:matt \(пути, имена навыков, поля тикетов\), сверь и скажи пользователю\./;
-  const big = makeProject({ ...mattFiles(), '.claude/docs/work/alpha-topic/issues/01-first.md': '# тикет\n' });
+  const big = makeProject({ ...mattFiles(), '.kit/work/alpha-topic/issues/01-first.md': '# тикет\n' });
   const r = runEnv(big, pluginsOn(big, { version: '9.9.9' }));
   assert.match(r.stdout, MATT_RULE);
   assert.match(r.stdout, warn);
   assert.equal(r.user, '', 'пользователю строки о версии плагина нет');
-  const small = makeProject({ ...mattFiles(), '.claude/docs/work/alpha-topic/spec.md': '# спек\n' });
+  const small = makeProject({ ...mattFiles(), '.kit/work/alpha-topic/spec.md': '# спек\n' });
   assert.doesNotMatch(runEnv(small, pluginsOn(small, { version: '9.9.9' })).stdout, /Плагин Мэтта обновился/, 'папки issues/ нет — строки нет');
   assert.doesNotMatch(runEnv(big, pluginsOn(big)).stdout, /Плагин Мэтта обновился/, 'версия 1.3.1 — строки нет');
 });

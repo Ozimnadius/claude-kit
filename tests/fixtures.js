@@ -18,10 +18,10 @@ const ALPHA = {
   'Прод': 'https://alpha.example.com',
   'Дев': '—',
   'PHP': '`C:\\OSPanel\\modules\\PHP-7.4\\php.exe`',
-  'Журнал': '.claude/docs/progress.md',
-  'План выкладки': '.claude/docs/deploy-prod.md',
+  'Журнал': '.kit/progress.md',
+  'План выкладки': '.kit/deploy-prod.md',
   'ID шага': 'N.M (например 0.3, 2.1)',
-  'Не выкладывать': '.idea, .git, .claude/scripts, .claude/settings.local.json',
+  'Не выкладывать': '.idea, .git, .kit, .claude/settings.local.json',
   'Не коммитить': 'bitrix/, upload/ (кроме upload/docs/), *.back*',
   'Секреты': 'bitrix24.ru/rest/, apikey=, "API_KEY" =>',
 };
@@ -33,7 +33,7 @@ const GAMMA = {
   'Прод': 'https://gamma.example.com',
   'Дев': 'http://user200.hosting.example',
   'PHP': 'C:\\OSPanel\\modules\\PHP-8.2\\php.exe',
-  'Не выкладывать': '.idea, .claude, .git, .gitignore, local/modules',
+  'Не выкладывать': '.idea, .claude, .kit, .git, .gitignore, local/modules',
 };
 
 const ALPHA_CLAUDE_MD = paramsMd(ALPHA, '# alpha.example.com — правила работы');
@@ -55,8 +55,9 @@ function progressMd(now = DEFAULT_NOW) {
 }
 
 // Журнал формата kit 3.0 по частям: progress.md с таблицей этапа «… | Как проверено |» и journal/decisions.md
-// с таблицей решений «| № | … | Почему | Что отвергли | Кто |». docs — папка журнала (для старой раскладки — 'docs').
-function journalFiles(now = DEFAULT_NOW, docs = '.claude/docs') {
+// с таблицей решений «| № | … | Почему | Что отвергли | Кто |». docs — папка журнала (с 4.0.0 - '.kit'; для старых
+// раскладок - '.claude/docs' или 'docs').
+function journalFiles(now = DEFAULT_NOW, docs = '.kit') {
   return {
     [docs + '/progress.md']: [
       '# Журнал работ — тест', '',

@@ -1,5 +1,5 @@
 'use strict';
-// Журнал проекта в формате kit 3.0 — один формат: документы в .claude/docs, журнал по частям (journal/), таблица
+// Журнал проекта в формате kit 3.0 — один формат: документы в .kit (с 4.0.0), журнал по частям (journal/), таблица
 // текущего этапа со столбцом «Как проверено», таблица решений «| № | Дата | Шаг | Решение | Почему | Что отвергли | Кто |»,
 // «Окружение» — прод или дев. Старый формат переводит /kit:project-init; до переезда kit шаги в проекте не закрывает.
 // Правка журнала по блокам шага (kit-journal.js вместо агента-модели, с 3.0.0): все правки — в памяти, запись —
@@ -159,11 +159,14 @@ function addItems(lines, find, items) {
 // ---------- Формат проекта ----------
 
 // Признаки старого формата; пустой массив — формат текущий. Журнала ещё нет (проект до /kit:project-init) — не признак.
+// С 4.0.0 журнал - в .kit: параметр «Журнал» не в .kit или журнала по умолчанию нет, а старый (.claude/docs/, docs/)
+// лежит - признак «журнал не в .kit».
 function oldFormat(info) {
   const signs = [];
   const p = info.params;
-  const inDocs = /^\.claude\/docs\//i.test(info.journalRel);
-  if (!inDocs || (!info.hasJournal && fs.existsSync(path.join(info.dir, 'docs', 'progress.md')))) signs.push('журнал не в .claude/docs');
+  const inKit = /^\.kit\//i.test(info.journalRel);
+  const oldJournal = ['.claude/docs/progress.md', 'docs/progress.md'].some((rel) => fs.existsSync(path.join(info.dir, rel)));
+  if (!inKit || (!info.hasJournal && oldJournal)) signs.push('журнал не в .kit');
   const parts = path.join(path.dirname(info.journalPath), 'journal');
   if (info.hasJournal) {
     if (!fs.existsSync(parts)) signs.push('журнал одним файлом');
@@ -184,7 +187,7 @@ function oldFormat(info) {
 
 // Сообщение о старом формате — одно для хука старта, kit-step.js и kit-journal.js.
 function oldFormatText(signs) {
-  return 'Журнал или параметры в старом формате (' + signs.join('; ') + ') — до работы предложи пользователю /kit:project-init: переезд на формат kit 3.0.';
+  return 'Журнал или параметры в старом формате (' + signs.join('; ') + ') — до работы предложи пользователю /kit:project-init: переезд на формат kit 4.0.';
 }
 
 // ---------- Блоки шага ----------
@@ -664,9 +667,10 @@ function deploy(ctx) {
 // Блоки → новые тексты файлов. Ничего не пишет; ошибки (журнала нет, старый формат, нет раздела этапа, таблица не
 // разбирается) — JournalError. → { files: Map<путь от корня, текст> (журнал — последним), warnings, now }.
 function applyBlocks(info, b, { today }) {
-  if (!info.hasJournal) throw new JournalError(`журнала ${info.journalRel} нет — нужен /kit:project-init`);
+  // Старый формат - раньше «журнала нет»: без параметра «Журнал» журнал в .claude/docs - это переезд (с 4.0.0).
   const signs = oldFormat(info);
   if (signs.length) throw new JournalError(oldFormatText(signs));
+  if (!info.hasJournal) throw new JournalError(`журнала ${info.journalRel} нет — нужен /kit:project-init`);
   const docs = path.posix.dirname(info.journalRel);
   const loaded = new Map();
   const load = (rel, need) => {

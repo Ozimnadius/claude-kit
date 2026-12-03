@@ -4,8 +4,12 @@ const fs = require('fs');
 const path = require('path');
 const { readParams } = require('./params');
 
-// Журнал по умолчанию (с 3.0.0 — один формат): старую раскладку docs/ находит oldFormat (lib/journal.js), переводит /kit:project-init.
-const JOURNAL_DEFAULTS = ['.claude/docs/progress.md'];
+// Папка kit (с 4.0.0): документы и служебные файлы kit лежат здесь, а не в защищённой папке .claude.
+const KIT_DIR = '.kit';
+
+// Журнал по умолчанию (с 4.0.0 - в .kit): старую раскладку (.claude/docs, docs/) находит oldFormat (lib/journal.js),
+// переводит /kit:project-init.
+const JOURNAL_DEFAULTS = [KIT_DIR + '/progress.md'];
 
 function readStdinJson() {
   try {
@@ -22,7 +26,7 @@ function resolveProjectDir(input) {
 
 const slash = (p) => String(p).replace(/\\/g, '/').replace(/^\.\//, '');
 
-// Параметр «Журнал»; не задан — .claude/docs/progress.md.
+// Параметр «Журнал»; не задан - .kit/progress.md.
 function journalOf(params) {
   const fromParam = params.get('Журнал', '');
   return fromParam ? slash(fromParam) : JOURNAL_DEFAULTS[0];
@@ -30,6 +34,7 @@ function journalOf(params) {
 
 // Kit-проект — есть раздел «Параметры для агентов» или файл журнала.
 // Папка документов — папка журнала: там план выкладки по умолчанию, work/, archive/ и снимки visual/.
+// Служебные файлы kit (проектные скрипты, входящие, отметка прода, .htaccess) - всегда в папке kit (KIT_DIR).
 function kitInfo(dir) {
   const params = readParams(dir);
   const journalRel = journalOf(params);
@@ -37,6 +42,7 @@ function kitInfo(dir) {
   const hasJournal = fs.existsSync(journalPath);
   const docsRel = path.posix.dirname(journalRel);
   const inDocs = (name) => docsRel + '/' + name;
+  const inKit = (name) => KIT_DIR + '/' + name;
   return {
     dir,
     params,
@@ -46,6 +52,11 @@ function kitInfo(dir) {
     docsRel,
     planRel: slash(params.get('План выкладки', '') || inDocs('deploy-prod.md')),
     visualRel: inDocs('visual'),
+    kitRel: KIT_DIR,
+    scriptsRel: inKit('scripts'),
+    inboxRel: inKit('inbox.jsonl'),
+    prodMarkRel: inKit('prod.json'),
+    htaccessRel: inKit('.htaccess'),
     isKit: params.found || hasJournal,
   };
 }
@@ -80,4 +91,4 @@ function isDocOnServer(rel, info) {
 const KIT_LIMIT_HINT = 'Если это ограничение kit мешает задаче и штатного пути нет — не обходи его молча: опиши проблему пользователю '
   + 'и дай готовый промт для отдельной сессии в репозитории claude-kit.';
 
-module.exports = { JOURNAL_DEFAULTS, readStdinJson, resolveProjectDir, kitInfo, serverEnv, DOCS_KEEP, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };
+module.exports = { KIT_DIR, JOURNAL_DEFAULTS, readStdinJson, resolveProjectDir, kitInfo, serverEnv, DOCS_KEEP, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };

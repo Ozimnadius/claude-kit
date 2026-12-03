@@ -86,7 +86,7 @@ test('на удалённом новые коммиты (работали с д�
   const o = out(dir);
   // pull — из remote параметра и своей ветки, а не по upstream (К47); имя ветки по умолчанию зависит от настроек git.
   const branch = git(dir, 'symbolic-ref', '--short', 'HEAD').trim();
-  assert.equal(o.systemMessage, `[kit] На origin новых коммитов: 1 (работали с другого компьютера) — до любой правки выполни git pull --ff-only origin ${branch}, затем перечитай раздел «Сейчас» в .claude/docs/progress.md: в контексте он из журнала до pull; мешают незакоммиченные изменения — стоп и вопрос пользователю.`);
+  assert.equal(o.systemMessage, `[kit] На origin новых коммитов: 1 (работали с другого компьютера) — до любой правки выполни git pull --ff-only origin ${branch}, затем перечитай раздел «Сейчас» в .kit/progress.md: в контексте он из журнала до pull; мешают незакоммиченные изменения — стоп и вопрос пользователю.`);
   assert.ok(o.hookSpecificOutput.additionalContext.startsWith(o.systemMessage + '\n'));
 });
 

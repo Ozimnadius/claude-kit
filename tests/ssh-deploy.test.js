@@ -21,9 +21,11 @@ function project(target, extra = {}) {
 const env = (extra = {}) => ({ KIT_SSH: FAKE, FAKE_SH: SH || '', ...extra });
 
 // «Документы на сервере: да» (этап 35): .htaccess и документы — в git, как в kit-проекте.
+// До перевода --docs на .kit (51.3) журнал kit 3.x задан явно параметром.
+const OLD_JOURNAL = { 'Журнал': '.claude/docs/progress.md' };
 function docsProject(target, extra = {}) {
   return gitRepo({
-    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': target, 'Документы на сервере': 'да', ...extra }),
+    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': target, 'Документы на сервере': 'да', ...OLD_JOURNAL, ...extra }),
     '.claude/.htaccess': 'Require all denied\n',
     '.claude/docs/progress.md': 'журнал',
     '.claude/docs/work/plan-a.md': 'план',
@@ -111,7 +113,7 @@ test('пути после -- : есть локально — залить, не�
 });
 
 test('нечего заливать — код 0 без подключения и с --go; после шага со строкой «Залито на прод» без хеша — тоже', () => {
-  const dir = project('ok:/srv/site');
+  const dir = project('ok:/srv/site', OLD_JOURNAL);
   const log = path.join(tmpDir('kit-ssh-log-'), 'log.json');
   const r = runScript('ssh-deploy.js', { cwd: dir, args: ['--go'], env: env({ FAKE_SSH_LOG: log }) });
   assert.equal(r.code, 0, r.stderr);
@@ -354,7 +356,7 @@ test('--docs --go через локальный sh: документы запи�
 
 test('ssh-deploy.js (список): после синхронизации — файлы шага есть, файлов синхронизации нет; коммит синхронизации другого окружения не в счёт; --docs — как прежде', () => {
   const dir = gitRepo({
-    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': 'ok:/srv/site', 'SSH дев': 'ok:/srv/dev', 'Документы на сервере': 'да' }),
+    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': 'ok:/srv/site', 'SSH дев': 'ok:/srv/dev', 'Документы на сервере': 'да', ...OLD_JOURNAL }),
     '.claude/.htaccess': 'Require all denied\n', '.claude/docs/progress.md': 'журнал', '.claude/docs/work/plan-a.md': 'план',
     'a.php': '1', 'b.php': 'old', 'local/keep.php': 'k',
   });

@@ -66,7 +66,7 @@ for (const [shell, cmd, want] of CASES) {
 }
 
 test('хук: в kit-проекте — JSON deny, в чужом и для безопасной команды — тишина', () => {
-  const kit = makeProject({ '.claude/docs/progress.md': progressMd() });
+  const kit = makeProject({ '.kit/progress.md': progressMd() });
   const r = runScript('guard-bash.js', {
     input: { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cd /c/x && ls' }, cwd: kit },
   });
@@ -495,7 +495,7 @@ function hook(dir, command, tool = 'Bash') {
   return r.stdout;
 }
 
-const withParams = (params) => makeProject({ '.claude/CLAUDE.md': paramsMd(params), '.claude/docs/progress.md': progressMd() });
+const withParams = (params) => makeProject({ '.claude/CLAUDE.md': paramsMd(params), '.kit/progress.md': progressMd() });
 
 test('guard-bash: в проекте Мэтта git commit — отказ с [kit], в обычном kit-проекте — пропуск', () => {
   const matt = withParams({ 'Выкладка': 'вручную', 'Система Мэтта': 'да' });
@@ -509,7 +509,7 @@ test('guard-bash: в проекте Мэтта git commit — отказ с [kit
   // Обычный kit-проект, проект с «Система Мэтта: нет» и без параметра — как раньше.
   assert.equal(hook(withParams({ 'Выкладка': 'вручную' }), 'git commit -m x'), '');
   assert.equal(hook(withParams({ 'Выкладка': 'вручную', 'Система Мэтта': 'нет' }), 'git commit -m x'), '');
-  assert.equal(hook(makeProject({ '.claude/docs/progress.md': progressMd() }), 'git commit -m x'), '');
+  assert.equal(hook(makeProject({ '.kit/progress.md': progressMd() }), 'git commit -m x'), '');
   // Не kit-проект (ни параметров, ни журнала) — тишина.
   assert.equal(hook(makeProject({ 'a.txt': '' }), 'git commit -m x'), '');
   // Прежний запрет cd действует и в проекте Мэтта.

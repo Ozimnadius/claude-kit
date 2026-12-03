@@ -5,7 +5,7 @@ const path = require('path');
 const { parseParams, splitList, readParams, makeParams } = require('../plugins/kit/scripts/lib/params');
 const { getSection, parseTable } = require('../plugins/kit/scripts/lib/md');
 const { parseRules, matchRules, norm } = require('../plugins/kit/scripts/lib/paths');
-const { kitInfo, resolveProjectDir, serverEnv } = require('../plugins/kit/scripts/lib/project');
+const { kitInfo, resolveProjectDir, serverEnv, KIT_DIR, JOURNAL_DEFAULTS } = require('../plugins/kit/scripts/lib/project');
 const { makeProject } = require('./helpers');
 const { ALPHA_CLAUDE_MD, paramsMd, progressMd } = require('./fixtures');
 
@@ -38,7 +38,7 @@ test('readParams: параметры alpha', () => {
   assert.equal(p.get('PHP'), 'C:\\OSPanel\\modules\\PHP-7.4\\php.exe');
   assert.equal(p.get('Дев', 'нет'), 'нет');
   assert.equal(p.get('выкладка'), 'PhpStorm Always');
-  assert.deepEqual(p.list('Не выкладывать'), ['.idea', '.git', '.claude/scripts', '.claude/settings.local.json']);
+  assert.deepEqual(p.list('Не выкладывать'), ['.idea', '.git', '.kit', '.claude/settings.local.json']);
   assert.deepEqual(p.list('Не коммитить'), ['bitrix/', 'upload/ (кроме upload/docs/)', '*.back*']);
   assert.deepEqual(p.list('Секреты'), ['bitrix24.ru/rest/', 'apikey=', '"API_KEY" =>']);
 });
@@ -142,32 +142,45 @@ test('paths: «**/» — ноль или больше папок, как в .git
 });
 
 test('kitInfo: журнал, параметры, чужой проект', () => {
-  const onlyJournal = kitInfo(makeProject({ '.claude/docs/progress.md': progressMd() }));
+  const onlyJournal = kitInfo(makeProject({ '.kit/progress.md': progressMd() }));
   assert.equal(onlyJournal.isKit, true);
   assert.equal(onlyJournal.params.found, false);
-  const onlyParams = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Журнал': '.claude/docs/log.md' }) }));
+  const onlyParams = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Журнал': '.kit/log.md' }) }));
   assert.equal(onlyParams.isKit, true);
   assert.equal(onlyParams.hasJournal, false);
-  assert.equal(onlyParams.journalRel, '.claude/docs/log.md');
-  assert.equal(onlyParams.planRel, '.claude/docs/deploy-prod.md');
+  assert.equal(onlyParams.journalRel, '.kit/log.md');
+  assert.equal(onlyParams.planRel, '.kit/deploy-prod.md');
   assert.equal(kitInfo(makeProject({ 'index.php': '' })).isKit, false);
 });
 
-test('kitInfo: папка документов — .claude/docs; старый docs/progress.md без параметра не ищется (с 3.0.0); параметр важнее', () => {
-  const fresh = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }) }));
-  assert.equal(fresh.journalRel, '.claude/docs/progress.md');
-  assert.equal(fresh.docsRel, '.claude/docs');
-  assert.equal(fresh.planRel, '.claude/docs/deploy-prod.md');
-  assert.equal(fresh.visualRel, '.claude/docs/visual');
-  assert.equal(fresh.hasJournal, false);
-  const old = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }), 'docs/progress.md': progressMd() }));
-  assert.equal(old.journalRel, '.claude/docs/progress.md');
-  assert.equal(old.hasJournal, false);
-  const param = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Журнал': 'docs\\progress.md', 'План выкладки': 'deploy.md' }), '.claude/docs/progress.md': progressMd() }));
+test('kitInfo: старые журналы (.claude/docs, docs/) без параметра не ищутся (с 4.0.0); параметр важнее', () => {
+  for (const rel of ['.claude/docs/progress.md', 'docs/progress.md']) {
+    const old = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }), [rel]: progressMd() }));
+    assert.equal(old.journalRel, '.kit/progress.md', rel);
+    assert.equal(old.hasJournal, false, rel);
+  }
+  const param = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Журнал': 'docs\\progress.md', 'План выкладки': 'deploy.md' }), '.kit/progress.md': progressMd() }));
   assert.equal(param.journalRel, 'docs/progress.md', 'параметр важнее найденного файла; \\ → /');
   assert.equal(param.hasJournal, false);
   assert.equal(param.planRel, 'deploy.md');
   assert.equal(param.visualRel, 'docs/visual');
+  assert.equal(param.inboxRel, '.kit/inbox.jsonl', 'служебные файлы kit - в .kit при любом журнале');
+  assert.equal(param.scriptsRel, '.kit/scripts');
+});
+
+test('kitInfo: по умолчанию журнал .kit/progress.md, служебные пути в .kit', () => {
+  const info = kitInfo(makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }) }));
+  assert.equal(info.journalRel, '.kit/progress.md');
+  assert.equal(info.docsRel, '.kit');
+  assert.equal(info.planRel, '.kit/deploy-prod.md');
+  assert.equal(info.kitRel, '.kit');
+  assert.equal(info.inboxRel, '.kit/inbox.jsonl');
+  assert.equal(info.prodMarkRel, '.kit/prod.json');
+  assert.equal(info.scriptsRel, '.kit/scripts');
+  assert.equal(info.htaccessRel, '.kit/.htaccess');
+  assert.equal(info.visualRel, '.kit/visual');
+  assert.equal(KIT_DIR, '.kit');
+  assert.deepEqual(JOURNAL_DEFAULTS, ['.kit/progress.md']);
 });
 
 test('resolveProjectDir: CLAUDE_PROJECT_DIR важнее cwd из stdin', () => {
