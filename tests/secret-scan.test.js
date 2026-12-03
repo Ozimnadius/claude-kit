@@ -19,14 +19,14 @@ test('--cached: вебхук Б24 в добавленной строке — к�
   assert.doesNotMatch(r.stdout, /abcdef123456/);
 });
 
-test('--cached: рабочие файлы kit .claude/kit-inbox.jsonl и .claude/kit-prod.json (Р-93) — запрещённые пути, коммит остановлен', () => {
+test('--cached: рабочие файлы kit .kit/inbox.jsonl и .kit/prod.json (Р-93) — запрещённые пути, коммит остановлен', () => {
   const dir = gitRepo({ '.claude/CLAUDE.md': paramsMd(ALPHA) });
-  writeFiles(dir, { '.claude/kit-prod.json': '{ "named": [], "pending": [] }\n', '.claude/kit-inbox.jsonl': '' });
-  git(dir, 'add', '-f', '.claude/kit-prod.json', '.claude/kit-inbox.jsonl');
+  writeFiles(dir, { '.kit/prod.json': '{ "named": [], "pending": [] }\n', '.kit/inbox.jsonl': '' });
+  git(dir, 'add', '-f', '.kit/prod.json', '.kit/inbox.jsonl');
   const r = scan(dir, '--cached');
   assert.equal(r.code, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /^ {2}\.claude\/kit-prod\.json: запрещённый путь/m);
-  assert.match(r.stdout, /^ {2}\.claude\/kit-inbox\.jsonl: запрещённый путь/m);
+  assert.match(r.stdout, /^ {2}\.kit\/prod\.json: запрещённый путь/m);
+  assert.match(r.stdout, /^ {2}\.kit\/inbox\.jsonl: запрещённый путь/m);
 });
 
 test('--cached: пароль с цифрами — находка', () => {
@@ -327,9 +327,9 @@ test('запрещённые пути: базовые и из параметра
 test('--paths: только запрещённые пути — файлы не читаются и могут не существовать (К40)', () => {
   const dir = gitRepo({ '.claude/CLAUDE.md': paramsMd(ALPHA) });
   // Ни одного из этих файлов на диске нет: режим смотрит только на пути.
-  const bad = scan(dir, '--paths', '--', '.env', 'local/x.php.back1', 'upload/iblock/b.txt', 'kit-exec.php', '.claude/docs/visual/a.png', '.claude/kit-inbox.jsonl', '.claude/kit-prod.json', 'ok.php');
+  const bad = scan(dir, '--paths', '--', '.env', 'local/x.php.back1', 'upload/iblock/b.txt', 'kit-exec.php', '.kit/visual/a.png', '.kit/inbox.jsonl', '.kit/prod.json', 'ok.php');
   assert.equal(bad.code, 1, bad.stdout);
-  for (const p of ['\\.env', 'local\\/x\\.php\\.back1', 'upload\\/iblock\\/b\\.txt', 'kit-exec\\.php', '\\.claude\\/docs\\/visual\\/a\\.png', '\\.claude\\/kit-inbox\\.jsonl', '\\.claude\\/kit-prod\\.json']) {
+  for (const p of ['\\.env', 'local\\/x\\.php\\.back1', 'upload\\/iblock\\/b\\.txt', 'kit-exec\\.php', '\\.kit\\/visual\\/a\\.png', '\\.kit\\/inbox\\.jsonl', '\\.kit\\/prod\\.json']) {
     assert.match(bad.stdout, new RegExp('^ {2}' + p + ': запрещённый путь', 'm'), p);
   }
   assert.doesNotMatch(bad.stdout, /ok\.php/);
@@ -394,13 +394,24 @@ test('снимки docs/visual — базовый запрет (от корня 
   assert.doesNotMatch(r.stdout, /visualize|local\/docs/);
 });
 
-test('снимки .claude/docs/visual — базовый запрет; остальная .claude/docs — нет', () => {
+test('снимки .kit/visual — базовый запрет; остальная .kit — нет', () => {
   const dir = gitRepo({ 'x.txt': '' });
-  writeFiles(dir, { '.claude/docs/visual/before/admin/desktop/home.txt': 'x', '.claude/docs/progress.md': '# журнал', '.claude/docs/work/plan.md': 'план' });
-  const r = scan(dir, '--files', '.claude/docs/visual/before/admin/desktop/home.txt', '.claude/docs/progress.md', '.claude/docs/work/plan.md');
+  writeFiles(dir, { '.kit/visual/before/admin/desktop/home.txt': 'x', '.kit/progress.md': '# журнал', '.kit/work/plan.md': 'план' });
+  const r = scan(dir, '--files', '.kit/visual/before/admin/desktop/home.txt', '.kit/progress.md', '.kit/work/plan.md');
   assert.equal(r.code, 1);
-  assert.match(r.stdout, /\.claude\/docs\/visual\/before\/admin\/desktop\/home\.txt: запрещённый путь \(\.claude\/docs\/visual\)/);
+  assert.match(r.stdout, /\.kit\/visual\/before\/admin\/desktop\/home\.txt: запрещённый путь \(\.kit\/visual\)/);
   assert.doesNotMatch(r.stdout, /progress\.md|plan\.md/);
+});
+
+test('secret-scan: .kit/inbox.jsonl, .kit/prod.json, .kit/visual/a.png не сканируются (запрещённые пути); .kit/work/a.md - сканируется', () => {
+  const dir = gitRepo({ 'x.txt': '' });
+  const local = ['.kit/inbox.jsonl', '.kit/prod.json', '.kit/visual/a.png'];
+  writeFiles(dir, { '.kit/inbox.jsonl': '', '.kit/prod.json': '{}\n', '.kit/visual/a.png': 'png', '.kit/work/a.md': "password = '" + 'Qw3rty' + "!x9'\n" });
+  const r = scan(dir, '--files', ...local, '.kit/work/a.md');
+  assert.equal(r.code, 1, r.stdout);
+  for (const p of local) assert.match(r.stdout, new RegExp('^ {2}' + p.replace(/[./]/g, '\\$&') + ': запрещённый путь', 'm'), p);
+  assert.match(r.stdout, /^ {2}\.kit\/work\/a\.md:1: пароль или токен/m, 'документы .kit сканируются');
+  assert.doesNotMatch(r.stdout, /a\.md: запрещённый путь/);
 });
 
 test('kit-exec.php (файл-канал /kit:server) — базовый запрет только в корне проекта', () => {

@@ -78,10 +78,10 @@ function fakeDeps(pwSource = FAKE_PW) {
 }
 const fakeEnv = (pwSource) => ({ KIT_VISUAL_HOME: tmpDir('kit-visual-home-'), KIT_VISUAL_DEPS: fakeDeps(pwSource) });
 
-// Новая раскладка (с 2.3.0): снимки — в .claude/docs/visual; .claude — в «Не выкладывать».
-// До перевода visual на .kit (51.4, 51.5) журнал kit 3.x задан явно параметром.
-const VIS = ['.claude', 'docs', 'visual'];
-const PARAMS = { 'Режим': 'bitrix', 'Прод': 'https://beta.example.com', 'Журнал': '.claude/docs/progress.md', 'Не выкладывать': '.idea, .git, .claude' };
+// Раскладка kit 4.0: снимки - в .kit/visual, список страниц - .kit/scripts/visual/pages.json; .claude и .kit - в «Не выкладывать».
+const VIS = ['.kit', 'visual'];
+const PAGES_REL = '.kit/scripts/visual/pages.json';
+const PARAMS = { 'Режим': 'bitrix', 'Прод': 'https://beta.example.com', 'Не выкладывать': '.idea, .git, .claude, .kit' };
 const PAGES = { contexts: { guest: { pages: [{ name: 'home', url: '/' }] }, admin: { auth: true, pages: [{ name: 'order', url: '/order/' }] } } };
 
 function png(w, h, dots = []) {
@@ -95,7 +95,7 @@ const rec = (ctx, vp, name, over = {}) => ({ ctx, vp, name, url: '/' + name + '/
 
 // Проект с параметрами и метками; label: { meta?, files: { 'ctx/vp/name': { png, txt } } }.
 function project({ labels = {}, pages = PAGES, params = PARAMS, extra = {} } = {}) {
-  const files = { '.claude/CLAUDE.md': paramsMd(params), '.claude/scripts/visual/pages.json': JSON.stringify(pages), ...extra };
+  const files = { '.claude/CLAUDE.md': paramsMd(params), ...(pages ? { [PAGES_REL]: JSON.stringify(pages) } : {}), ...extra };
   const dir = makeProject(files);
   for (const [label, l] of Object.entries(labels)) {
     for (const [key, f] of Object.entries(l.files || {})) {
@@ -216,7 +216,17 @@ test('shoot: опасный адрес, опечатка, неверная ил�
   assert.equal(visual(project(), ['frobnicate']).code, 2);
 });
 
-test('shoot: автозаливка PhpStorm без исключения .claude — код 4, папка снимков не создана', () => {
+test('visual: нет .kit/scripts/visual/pages.json - код 2, в тексте этот путь', () => {
+  const dir = project({ pages: null });
+  const r = visual(dir, ['shoot', 'before']);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.ok(r.stderr.includes('нет .kit/scripts/visual/pages.json'), r.stderr);
+  // старый список страниц kit 3.x не читается
+  writeFiles(dir, { '.claude/scripts/visual/pages.json': JSON.stringify(PAGES) });
+  assert.equal(visual(dir, ['shoot', 'before']).code, 2);
+});
+
+test('shoot: автозаливка PhpStorm без исключения .kit — код 4, папка снимков не создана', () => {
   const xml = '<project><component name="PublishConfigData" autoUpload="Always" serverName="ftp"><serverData><paths name="ftp"><serverdata>'
     + '<mappings><mapping deploy="/" local="$PROJECT_DIR$" web="/" /></mappings><excludedPaths>'
     + '<excludedPath local="true" path="$PROJECT_DIR$/.idea" /></excludedPaths></serverdata></paths></serverData></component></project>';
@@ -227,9 +237,9 @@ test('shoot: автозаливка PhpStorm без исключения .claude
   assert.ok(!fs.existsSync(path.join(dir, ...VIS)));
 });
 
-test('shoot: исключена .claude (предок папки снимков) — не код 4', () => {
+test('shoot: исключена .kit (предок папки снимков) — не код 4', () => {
   const xml = '<project><component name="PublishConfigData" autoUpload="Always" serverName="ftp"><serverData><paths name="ftp"><serverdata><excludedPaths>'
-    + '<excludedPath local="true" path="$PROJECT_DIR$/.claude" /></excludedPaths></serverdata></paths></serverData></component></project>';
+    + '<excludedPath local="true" path="$PROJECT_DIR$/.kit" /></excludedPaths></serverdata></paths></serverData></component></project>';
   const home = () => ({ KIT_VISUAL_HOME: tmpDir('kit-visual-home-') });
   const r = visual(project({ extra: { '.idea/deployment.xml': xml } }), ['shoot', 'before'], home());
   assert.equal(r.code, 5, r.stdout + r.stderr);

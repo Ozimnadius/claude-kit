@@ -175,7 +175,7 @@ test('cleanMessage и parseArgs', () => {
   assert.match(parseArgs(['--', '.']).error, /«\.»/);
 });
 
-const INBOX = '.claude/kit-inbox.jsonl';
+const INBOX = '.kit/inbox.jsonl';
 const inboxLines = (dir) => (fs.existsSync(path.join(dir, INBOX)) ? fs.readFileSync(path.join(dir, INBOX), 'utf8').split('\n').filter(Boolean) : []);
 const commitWith = (dir, opts, paths, msg) => runScript('kit-commit.js', { args: [...opts, '--', ...paths], input: msg, cwd: dir, env: ENV });
 const bareRepo = () => {

@@ -5,7 +5,7 @@
 // (askLines), строки для пользователя, отметка синхронизации; blob из git и md5 его
 // вариантов переводов строк; правки рабочей копии (git status) и чтение её файла. Только правила и git; сценарии для сервера и
 // их разбор — lib/prod-ssh.js; без SSH (FTP) — lib/prod-ftp.js; подключение, скачивание, запись и коммит — prod-sync.js.
-// Отметка — `.claude/kit-prod.json`: читается без исключений, пишется атомарно; вне git — строкой в info/exclude, если
+// Отметка — `.kit/prod.json`: читается без исключений, пишется атомарно; вне git — строкой в info/exclude, если
 // .gitignore проекта её не исключает (Р-93).
 const fs = require('fs');
 const os = require('os');
@@ -24,7 +24,7 @@ const ENTRY_RE = /^(Прод|Дев): изменения без kit /;
 const FILE_LIMIT = 10 * 1024 * 1024; // файл больше — не забирается
 const ENTRY_LIMIT = 50 * 1024 * 1024; // за одну синхронизацию больше — стоп и вопрос
 const UNKNOWN_SIZE = 1024 * 1024; // размер файла неизвестен — для объёма за раз и порций скачивания
-const MARK_FILE = '.claude/kit-prod.json';
+const MARK_FILE = '.kit/prod.json';
 const LIST_LIMIT = 10;
 const REGULAR = new Set(['100644', '100755']); // ссылки (120000) и подмодули (160000) — вне сверки
 
@@ -848,8 +848,8 @@ function writeMark(dir, mark) {
   excludeMark(dir);
 }
 
-// Р-93 (48.12б): отметка — рабочий файл kit, как .claude/kit-inbox.jsonl: не в git и не на сервер. .gitignore проекта её не
-// исключает (код 1 у `git check-ignore -q`) — строка `/<путь от корня репозитория>/.claude/kit-prod.json` в info/exclude общего
+// Р-93 (48.12б): отметка — рабочий файл kit, как .kit/inbox.jsonl: не в git и не на сервер. .gitignore проекта её не
+// исключает (код 1 у `git check-ignore -q`) — строка `/<путь от корня репозитория>/.kit/prod.json` в info/exclude общего
 // каталога git (--git-common-dir — так и из worktree), один раз, с переводом строки перед ней, если файл им не кончается.
 // Не git, ошибка git или записи — молча: отметка важнее.
 function excludeMark(dir) {

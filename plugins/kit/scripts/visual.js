@@ -27,7 +27,7 @@ const USAGE = 'Команды: deps | install | login | discover [адрес…]
 function project() {
   const root = process.cwd();
   const info = kitInfo(root);
-  // Папка снимков — <папка документов>/visual: .claude/docs/visual, у непереехавших проектов — docs/visual.
+  // Папка снимков — <папка документов>/visual: .kit/visual (kit 4.0).
   return { root, params: info.params, mode: siteMode(info.params), visualRel: info.visualRel, visual: path.join(root, ...info.visualRel.split('/')) };
 }
 

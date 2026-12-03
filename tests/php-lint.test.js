@@ -32,13 +32,21 @@ test('синтаксис PHP 8 на PHP 7.4 — ошибка', { skip }, () => {
   assert.equal(run(dir, 'm.php').code, 2);
 });
 
+test('php-lint: .kit/scripts/01-x.php проверяется как скрипт консоли (без <?php); старая .claude/scripts - нет', () => {
+  const { isConsoleScript } = require('../plugins/kit/scripts/php-lint');
+  assert.equal(isConsoleScript(path.join('C:', 'site', '.kit', 'scripts', '01-x.php'), "echo 'x';\n"), true);
+  assert.equal(isConsoleScript('/srv/site/.kit/scripts/01-x.php', "echo 'x';\n"), true);
+  assert.equal(isConsoleScript('/srv/site/.kit/scripts/01-x.php', "<?php echo 'x';\n"), false, 'с <?php - обычный PHP');
+  assert.equal(isConsoleScript('/srv/site/.claude/scripts/01-x.php', "echo 'x';\n"), false);
+});
+
 test('скрипт консоли без <?php: верный — тишина, ошибка — номер строки без приставки', { skip }, () => {
   const dir = project({
-    '.claude/scripts/01-ok.php': "echo 'ok';\n",
-    '.claude/scripts/02-bad.php': "echo 'a';\necho 'b'\necho 'c';\n",
+    '.kit/scripts/01-ok.php': "echo 'ok';\n",
+    '.kit/scripts/02-bad.php': "echo 'a';\necho 'b'\necho 'c';\n",
   });
-  assert.equal(run(dir, '.claude/scripts/01-ok.php').code, 0);
-  const r = run(dir, '.claude/scripts/02-bad.php');
+  assert.equal(run(dir, '.kit/scripts/01-ok.php').code, 0);
+  const r = run(dir, '.kit/scripts/02-bad.php');
   assert.equal(r.code, 2);
   assert.match(r.stderr, /02-bad\.php/);
   assert.match(r.stderr, /line 3/);

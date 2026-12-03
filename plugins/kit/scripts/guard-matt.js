@@ -51,7 +51,7 @@ function isMattRootFile(root, p, docsRel) {
 
 // Корни из cwd ввода. В worktree-сессии приложения CLAUDE_PROJECT_DIR — основная папка, путь worktree — только в cwd:
 // cwd внутри <проект>/.claude/worktrees/<имя> → сам worktree (не подпапка) и его основная папка; cwd вне основной папки
-// main → он сам; cwd — подпапка основной папки (например, .claude/docs) корнем не становится: документы — не корень.
+// main → он сам; cwd — подпапка основной папки (например, .kit) корнем не становится: документы — не корень.
 function cwdRoots(cwd, main) {
   if (typeof cwd !== 'string' || !cwd) return [];
   const wt = /^(.*?[\\/]\.claude[\\/]worktrees[\\/][^\\/]+)/i.exec(cwd);

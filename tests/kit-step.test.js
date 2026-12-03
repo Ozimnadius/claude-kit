@@ -8,7 +8,7 @@ const { paramsMd, journalFiles } = require('./fixtures');
 const { foldFiles } = require('../plugins/kit/scripts/kit-step');
 
 const FAKE = path.join(__dirname, 'fake-ssh.js');
-const INBOX = '.claude/kit-inbox.jsonl';
+const INBOX = '.kit/inbox.jsonl';
 const PARAMS = { 'Режим': 'общий', 'Окружение': 'прод', 'Выкладка': 'вручную', 'Не коммитить': 'secret/' };
 const repo = (params = {}) => gitRepo({ '.claude/CLAUDE.md': paramsMd({ ...PARAMS, ...params }), ...journalFiles(), 'a.php': '1', 'old.txt': 'старый\n' });
 const step = (dir, args = []) => runScript('kit-step.js', { args, cwd: dir, env: { KIT_SSH: FAKE } });

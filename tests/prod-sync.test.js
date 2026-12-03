@@ -1,6 +1,6 @@
 'use strict';
 // Синхронизация с продом по SSH (шаги 48.3–48.4, 48.6–48.7): prod-sync.js — сверка «сервера» (временная папка через заглушку
-// fake-ssh.js, хост sh) с git, забор изменённого без нас, коммит синхронизации через kit-commit.js, отметка .claude/kit-prod.json
+// fake-ssh.js, хост sh) с git, забор изменённого без нас, коммит синхронизации через kit-commit.js, отметка .kit/prod.json
 // (named и pending); наши незакоммиченные правки и совмещение, File Watchers PhpStorm и предел 50 МБ за раз; отмена --abort,
 // файлы с секретом. Сценарии сервера и их разбор — lib/prod-ssh.js, правила без SSH — lib/prod.js. Без SSH (48.8, lib/prod-ftp.js)
 // — список корней для скачивания по FTP и разбор скачанного (--ftp-done): «скачанное» тест кладёт прямо в рабочую копию.
@@ -62,8 +62,8 @@ const changed = (dir, rev = 'HEAD') => g(dir, 'diff-tree', '--no-commit-id', '--
 const status = (dir) => g(dir, 'status', '--porcelain=v1', '-uall');
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), 'utf8');
 const has = (dir, rel) => fs.existsSync(path.join(dir, rel));
-// Текст отметки .claude/kit-prod.json как есть (нет файла — null): --check и worktree её не пишут (Р-52).
-const markOf = (dir) => (has(dir, '.claude/kit-prod.json') ? read(dir, '.claude/kit-prod.json') : null);
+// Текст отметки .kit/prod.json как есть (нет файла — null): --check и worktree её не пишут (Р-52).
+const markOf = (dir) => (has(dir, '.kit/prod.json') ? read(dir, '.kit/prod.json') : null);
 // Пути pending отметки (элементы — { path, md5 }, Р-57).
 const pendingOf = (dir) => readMark(dir).pending.map((e) => e.path);
 const text = (r) => r.out.join('\n');
@@ -257,13 +257,13 @@ test('--skip и --hook — код 4 (неизвестный флаг); --abort �
   assert.equal(r.stdout.trim(), 'есть SSH — синхронизация по SSH, без --ftp-done');
   assert.ok(!fs.existsSync(log), 'к серверу не подключались');
   assert.equal(count(ssh.dir), 1);
-  assert.ok(!has(ftp.dir, '.claude/kit-prod.json') && !has(ssh.dir, '.claude/kit-prod.json'));
+  assert.ok(!has(ftp.dir, '.kit/prod.json') && !has(ssh.dir, '.kit/prod.json'));
   // «SSH прод» задан, но неверный — тоже «есть SSH» (М-5 проверки 48.8)
   const bad = site({ 'a.php': '1\n' }, { params: { 'SSH прод': 'alpha:~/www' } });
   const rb = cli({ cwd: bad.dir, args: ['--ftp-done'] });
   assert.equal(rb.code, 4, rb.stdout);
   assert.equal(rb.stdout.trim(), 'есть SSH — синхронизация по SSH, без --ftp-done');
-  assert.ok(!has(bad.dir, '.claude/kit-prod.json'));
+  assert.ok(!has(bad.dir, '.kit/prod.json'));
 });
 
 test('badName: небезопасный путь — везде; на Windows ещё <>:"|?*, CON/NUL/COM1/LPT1 (и с расширением), точка или пробел в конце части', () => {
@@ -304,12 +304,12 @@ test('pruneRules: шаблон gitignore-bitrix с рабочими папкам
   assert.deepEqual(by('bitrix/php_interface'), [{ path: 'bitrix/php_interface', children: true, keep: ['init.php'], names: ['.env.example'] }]);
   assert.deepEqual(by('upload'), [{ path: 'upload', children: true, keep: ['docs'], names: ['.env.example'] }]);
   assert.deepEqual(by('kit-exec.php'), [{ path: 'kit-exec.php' }]);
-  for (const p of ['.claude', '.superpowers', '.worktrees', 'docs/superpowers']) assert.deepEqual(by(p), [{ path: p }], p);
+  for (const p of ['.claude', '.kit', '.superpowers', '.worktrees', 'docs/superpowers']) assert.deepEqual(by(p), [{ path: p }], p);
   assert.deepEqual(rules.filter((r) => r.name).map((r) => r.name), ['.git', '.idea']);
   assert.ok(!rules.some((r) => r.path && (r.path === '.idea' || r.path.startsWith('.claude/'))), '.idea — по имени, .claude — целиком');
   const expr = findPrune(rules);
   assert.ok(expr.includes("\\( -path './bitrix/*' ! -path './bitrix/*/*' ! -path './bitrix/php_interface' ! -path './bitrix/templates' ! -name '.env.example' \\)"), expr);
-  assert.ok(expr.includes("-name '.git'") && expr.includes("-path './.claude'"));
+  assert.ok(expr.includes("-name '.git'") && expr.includes("-path './.claude'") && expr.includes("-path './.kit'"));
   assert.match(expr, /^\\\( .* \\\) -prune$/);
 });
 
@@ -325,7 +325,7 @@ test('pruneRules: отрицание со звёздочкой у папки и�
   const r3 = pruneRules('/upload/*\n![ab].txt\n');
   assert.ok(!r3.some((r) => r.path === 'upload'), '[ в непривязанном отрицании — детей не отрезать');
   const r4 = pruneRules('# комментарий\n\n/bitrix\\*/\n/up?/\n bitrix/\nlocal/\nsrc/cache/\n/../x/\n');
-  assert.deepEqual(r4.filter((r) => r.path && !['.claude', '.superpowers', '.worktrees', 'docs/superpowers'].includes(r.path)), []);
+  assert.deepEqual(r4.filter((r) => r.path && !['.claude', '.kit', '.superpowers', '.worktrees', 'docs/superpowers'].includes(r.path)), []);
 });
 
 test('pruneRules: свой P/.gitignore в рабочей копии — детей P не отрезать; P целиком — можно (git его не читает) (Р-25)', () => {
@@ -465,11 +465,11 @@ test('ничего не поменялось → коммита нет, «про
   assert.equal(status(dir), '');
 });
 
-test('отметка: после синхронизации в kit-prod.json только named и pending; старый файл с sessions читается и переписывается без них', { skip: !SH }, async () => {
+test('отметка: после синхронизации в .kit/prod.json только named и pending; старый файл с sessions читается и переписывается без них', { skip: !SH }, async () => {
   const { dir, server } = site({ 'a.php': '1\n' });
   writeFiles(server, { 'a.php': '2\n', 'old.zip': 'PK' });
   // файл первой редакции: записи сессий, названное раньше (с сервера уже исчезло)
-  writeFiles(dir, { '.claude/kit-prod.json': JSON.stringify({ sessions: { s1: { at: new Date().toISOString(), result: 'need' } }, named: ['gone.zip'], pending: [] }) });
+  writeFiles(dir, { '.kit/prod.json': JSON.stringify({ sessions: { s1: { at: new Date().toISOString(), result: 'need' } }, named: ['gone.zip'], pending: [] }) });
   assert.deepEqual(readMark(dir), { named: ['gone.zip'], pending: [], answered: NOANS });
   const r = await run(dir);
   assert.equal(r.code, 0, text(r));
@@ -479,15 +479,15 @@ test('отметка: после синхронизации в kit-prod.json т�
   assert.deepEqual(JSON.parse(markOf(dir)), { named: ['old.zip'], pending: [] });
 });
 
-test('отметка вне git (Р-93): .gitignore проекта не исключает .claude — после синхронизации отметки нет в git status, строка в info/exclude одна; повтор не дублирует', { skip: !SH }, async () => {
+test('отметка вне git (Р-93): .gitignore проекта не исключает .kit/prod.json — после синхронизации отметки нет в git status, строка в info/exclude одна; повтор не дублирует', { skip: !SH }, async () => {
   const { dir, server } = site({ 'a.php': '1\n' }, { gitignore: '/.idea/\n' });
   writeFiles(server, { 'a.php': '2\n', 'old.zip': 'PK' });
-  const exclude = () => read(dir, '.git/info/exclude').split('\n').filter((l) => l.trim() === '/.claude/kit-prod.json').length;
+  const exclude = () => read(dir, '.git/info/exclude').split('\n').filter((l) => l.trim() === '/.kit/prod.json').length;
   const r = await run(dir);
   assert.equal(r.code, 0, text(r));
   assert.deepEqual(changed(dir), ['M\ta.php']);
   assert.deepEqual(JSON.parse(markOf(dir)), { named: ['old.zip'], pending: [] });
-  assert.equal(status(dir), '', 'отметка .claude/kit-prod.json не видна git');
+  assert.equal(status(dir), '', 'отметка .kit/prod.json не видна git');
   assert.equal(exclude(), 1);
   const again = await run(dir);
   assert.equal(again.code, 0, text(again));
@@ -495,8 +495,8 @@ test('отметка вне git (Р-93): .gitignore проекта не искл
   assert.equal(status(dir), '');
 });
 
-test('отметка вне git (Р-93): .gitignore уже исключает .claude/* — info/exclude не меняется', { skip: !SH }, async () => {
-  const { dir, server } = site({ 'a.php': '1\n' });
+test('отметка вне git (Р-93): .gitignore уже исключает .kit/prod.json — info/exclude не меняется', { skip: !SH }, async () => {
+  const { dir, server } = site({ 'a.php': '1\n' }, { gitignore: GITIGNORE + '/.kit/prod.json\n' });
   writeFiles(server, { 'old.zip': 'PK' });
   const before = read(dir, '.git/info/exclude');
   const r = await run(dir);
@@ -663,7 +663,7 @@ test('нет подключения — код 3 с причиной и вопр
   assert.equal(r0.code, 3);
   assert.match(text(r0), /Connection timed out/);
   assert.equal(last(r0), 'спроси пользователя: Повторить / Отложить');
-  assert.ok(!has(down.dir, '.claude/kit-prod.json'));
+  assert.ok(!has(down.dir, '.kit/prod.json'));
 
   const { dir, server } = site({ 'a.php': '1\n', 'b.php': 'b\n' }, { host: 'shdrop' });
   writeFiles(server, { 'a.php': '2\n', 'n.php': 'n\n' });
@@ -673,7 +673,7 @@ test('нет подключения — код 3 с причиной и вопр
     assert.match(text(r), /closed by remote host/);
     assert.equal(read(dir, 'a.php'), '1\n');
     assert.ok(!has(dir, 'n.php'));
-    assert.ok(!has(dir, '.claude/kit-prod.json'), 'отметка не записана');
+    assert.ok(!has(dir, '.kit/prod.json'), 'отметка не записана');
     assert.equal(count(dir), 1);
     const again = await run(dir, { newOk: FP('n.php') });
     assert.equal(again.code, 0, text(again));
@@ -705,7 +705,7 @@ test('--check и worktree: только сверка — есть что заб�
   // М-5 (48.11а): в основной папке — «запусти синхронизацию», а не «синхронизация в основной папке» (это она и есть)
   assert.equal(last(r), 'есть изменения без kit — запусти синхронизацию: /kit:sync');
   assert.equal(read(dir, 'a.php'), '1\n');
-  assert.ok(!has(dir, '.claude/kit-prod.json'));
+  assert.ok(!has(dir, '.kit/prod.json'));
   assert.equal(count(dir), 1);
 
   // worktree по пути <проект>/.claude/worktrees/<имя> и связанный worktree в другом месте
@@ -720,17 +720,17 @@ test('--check и worktree: только сверка — есть что заб�
     assert.ok(last(w).includes(path.basename(dir)), last(w));
     assert.equal(read(wt, 'a.php'), '1\n');
     assert.equal(status(wt), '');
-    assert.ok(!has(wt, '.claude/kit-prod.json'));
+    assert.ok(!has(wt, '.kit/prod.json'));
   }
 
   writeFiles(server, { 'a.php': '1\r\n' }); // CRLF — не изменение
   const ok = await run(dir, { check: true });
   assert.equal(ok.code, 0, text(ok));
   assert.equal(last(ok), '[kit] Синхронизация с продом: прод совпадает с git.');
-  assert.ok(!has(dir, '.claude/kit-prod.json'), '--check отметку не пишет');
+  assert.ok(!has(dir, '.kit/prod.json'), '--check отметку не пишет');
   const okWt = await run(outside);
   assert.equal(okWt.code, 0, text(okWt));
-  assert.ok(!has(outside, '.claude/kit-prod.json') && !has(dir, '.claude/kit-prod.json'), 'worktree отметку не пишет');
+  assert.ok(!has(outside, '.kit/prod.json') && !has(dir, '.kit/prod.json'), 'worktree отметку не пишет');
 });
 
 test('worktree на ветке от старого коммита, шаг основной папки залит (сервер = её HEAD) — сверяется основная папка: код 0; основная недоступна — своя (Р-39)', { skip: !SH }, async () => {
@@ -747,7 +747,7 @@ test('worktree на ветке от старого коммита, шаг осн
   assert.ok(r.out.some((l) => l.startsWith('Сверка — по основной папке проекта: ') && l.includes(path.basename(dir))), text(r));
   assert.match(text(r), /База: [0-9a-f]+ \(«Залито на прод» в \.claude\/docs\/deploy-prod\.md\)/);
   assert.equal(last(r), '[kit] Синхронизация с продом: прод совпадает с git.');
-  assert.ok(!has(outside, '.claude/kit-prod.json') && !has(dir, '.claude/kit-prod.json'), 'отметку не пишет ни в одной папке (Р-52)');
+  assert.ok(!has(outside, '.kit/prod.json') && !has(dir, '.kit/prod.json'), 'отметку не пишет ни в одной папке (Р-52)');
   assert.equal(read(outside, 'a.php'), '1\n');
   // основная папка — не kit-проект: сверяется своя, как в 48.3 (на старой ветке залитый шаг — «изменение без нас»)
   fs.renameSync(path.join(dir, '.claude', 'CLAUDE.md'), path.join(dir, '.claude', 'CLAUDE.off'));
@@ -772,7 +772,7 @@ test('«Прод: —» и не kit-проект — код 2, файлов не
   r = cli({ cwd: path.join(none.dir, '.claude') });
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.match(r.stdout, /синхронизировать не с чем: сервер не задан/);
-  assert.ok(!has(none.dir, '.claude/kit-prod.json'));
+  assert.ok(!has(none.dir, '.kit/prod.json'));
 
   const bad = site({ 'a.php': '1' }, { params: { 'SSH прод': 'alpha:~/www' } });
   r = cli({ cwd: bad.dir });
@@ -784,12 +784,12 @@ test('«Прод: —» и не kit-проект — код 2, файлов не
   r = cli({ cwd: ftp.dir });
   assert.equal(r.code, 1, r.stdout);
   assert.equal(r.stdout.trim().split('\n').pop(), 'спроси пользователя: Скачал (`prod-sync.js --ftp-done`) / Не буду скачивать');
-  assert.ok(!has(ftp.dir, '.claude/kit-prod.json'));
+  assert.ok(!has(ftp.dir, '.kit/prod.json'));
 
   const nogit = writeFiles(tmpDir('kit-prod-'), { '.claude/CLAUDE.md': paramsMd({ ...PARAMS, 'SSH прод': 'sh:/srv/site' }), 'a.php': '1' });
   r = cli({ cwd: nogit });
   assert.equal(r.code, 4, r.stdout);
-  assert.ok(!has(nogit, '.claude/kit-prod.json'));
+  assert.ok(!has(nogit, '.kit/prod.json'));
   // М-9: последняя строка — что делать Claude, а не состояние
   assert.match(r.stdout, /синхронизация не сделана: в репозитории нет коммитов или это не git/);
   assert.match(r.stdout.trim().split('\n').pop(), /^скажи пользователю: .*\/kit:project-init.*Отложить$/);
@@ -1191,7 +1191,7 @@ test('нет папки сайта на сервере — код 2 с подс�
   assert.equal(r.code, 2, text(r));
   assert.match(text(r), /на сервере нет папки сайта \/kit-нет-такой-папки\/x/);
   assert.equal(last(r), 'спроси пользователя: Проверить «SSH прод» (/kit:project-init) / Отложить');
-  assert.ok(!has(dir, '.claude/kit-prod.json'));
+  assert.ok(!has(dir, '.kit/prod.json'));
 });
 
 test('отслеживаемый файл в отрезанной папке (М-11): размер из сверки — больше 10 МБ не скачан, назван', { skip: !SH }, async () => {
@@ -1939,6 +1939,22 @@ test('--ftp-done: CRLF в скачанном при LF в git — не изме�
   assert.equal(last(again), SAME_FTP);
 });
 
+test('prod-sync без SSH: .kit/ в скачанном - не файлы сайта: не в коммите, не тронуто, не названо', async () => {
+  const dir = ftpSite({ 'a.php': 'a\n', '.kit/progress.md': 'журнал\n' });
+  const roots = await run(dir);
+  assert.equal(roots.code, 1, text(roots));
+  assert.doesNotMatch(text(roots), /\.kit/, '.kit - не корень для скачивания');
+  const downloaded = { 'a.php': 'a2\n', '.kit/progress.md': 'копия на сервере\n', '.kit/scripts/01-x.php': '<?php\n' };
+  writeFiles(dir, downloaded);
+  const r = await run(dir, { ftpDone: true });
+  assert.equal(r.code, 0, text(r));
+  assert.deepEqual(changed(dir), ['M\ta.php']);
+  for (const p of ['.kit/progress.md', '.kit/scripts/01-x.php']) assert.equal(read(dir, p), downloaded[p], p);
+  assert.doesNotMatch(text(r), /\.kit/);
+  assert.equal(last(r), '[kit] Синхронизация с продом: файлов без kit: изменено 1, добавлено 0, удалено 0.' + FTP_NOTE);
+  assert.deepEqual(readMark(dir).named, []);
+});
+
 test('--ftp-done: скачанное под .gitignore и «Не выкладывать» не тронуто и не в коммите', async () => {
   const dir = ftpSite({ 'a.php': 'a\n', 'bitrix/templates/t/x.php': 't\n', 'dist/keep.js': 'k\n', '.claude/docs/n.md': 'n\n' },
     { gitignore: GITIGNORE + '/upload/\n/bitrix/*\n!/bitrix/templates/\n', params: { 'Не выкладывать': '.gitignore, /dist' } });
@@ -2104,7 +2120,7 @@ test('Р-64: сессия в worktree без SSH — код 1 «синхрони
   assert.equal(status(wt), ' M a.php\n?? n.php\n');
   assert.equal(count(wt), 1);
   assert.equal(count(dir), 1);
-  assert.ok(!has(wt, '.claude/kit-prod.json') && !has(dir, '.claude/kit-prod.json'));
+  assert.ok(!has(wt, '.kit/prod.json') && !has(dir, '.kit/prod.json'));
 });
 
 // ---- Раунд 1 проверки 48.8: не удалять, автозаливка, ветки без тестов -------------------------------------------------
@@ -2259,6 +2275,27 @@ test('Р-83 (К-1): .gitignore не в «Не выкладывать» и нет
   const chk = await run(dir, { check: true });
   assert.equal(chk.code, 0, text(chk));
   assert.doesNotMatch(text(chk), /gitignore|gitattributes/);
+});
+
+test('prod-sync по SSH: файлы .kit/ на сервере не забираются и не разбираются (отрезаются на сервере)', { skip: !SH }, async () => {
+  const { dir } = site({ 'a.php': '1\n', '.kit/progress.md': 'журнал\n' },
+    { server: { 'a.php': '2\n', '.kit/progress.md': 'копия на сервере\n', '.kit/scripts/01-x.php': '<?php\n', '.kit/work/new.md': 'новое\n' } });
+  // на сервере изменены только файлы .kit - сверка без скачивания: последний сценарий - список с отрезанием .kit
+  const only = site({ 'a.php': '1\n', '.kit/progress.md': 'журнал\n' },
+    { server: { 'a.php': '1\n', '.kit/progress.md': 'копия на сервере\n', '.kit/scripts/01-x.php': '<?php\n' } });
+  const log = path.join(tmpDir('kit-prod-log-'), 'log.json');
+  const same = await withEnv({ FAKE_SSH_LOG: log }, () => run(only.dir));
+  assert.equal(same.code, 0, text(same));
+  assert.equal(last(same), SAME);
+  assert.ok(lastSent(log).includes("-path './.kit'"), 'сверка отрезает .kit на сервере');
+  assert.equal(count(only.dir), 1, 'коммита синхронизации нет');
+  const r = await run(dir);
+  assert.equal(r.code, 0, text(r));
+  assert.deepEqual(changed(dir), ['M\ta.php']);
+  assert.equal(read(dir, '.kit/progress.md'), 'журнал\n', 'документы kit не тронуты');
+  assert.ok(!has(dir, '.kit/scripts/01-x.php') && !has(dir, '.kit/work/new.md'), 'новое в .kit с сервера не забрано');
+  assert.doesNotMatch(text(r), /\.kit/);
+  assert.equal(last(r), '[kit] Синхронизация с продом: файлов без kit: изменено 1, добавлено 0, удалено 0.');
 });
 
 test('Р-83 (К-1): путь, исключённый у сервера автозаливки PhpStorm (Excluded Paths), нет на сервере — не тронут и не в коммите; новое под ним на сервере — не забрано', { skip: !SH }, async () => {

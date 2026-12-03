@@ -4,9 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const { VisualError, NAME_RE } = require('./args');
 const { dangerReason } = require('./links');
-const { serverEnv } = require('../project');
+const { serverEnv, KIT_DIR } = require('../project');
 
-const CONFIG_REL = '.claude/scripts/visual/pages.json';
+const CONFIG_REL = KIT_DIR + '/scripts/visual/pages.json';
 const VIEWPORTS = ['desktop', 'mobile'];
 const BITRIX_CHECK = "window.BX && BX.message && BX.message('USER_ID')";
 const TOP_KEYS = ['login', 'hide', 'mask', 'danger', 'contexts'];

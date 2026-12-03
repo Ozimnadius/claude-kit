@@ -2,7 +2,8 @@
 'use strict';
 // Входящие ответы пользователя — материал для DECISIONS в /kit:step-done (решения не теряются при сжатии контекста).
 //   --hook      хук PostToolUse (AskUserQuestion): в kit-проекте дописывает по строке JSON на вопрос
-//               в .claude/kit-inbox.jsonl — вопрос, варианты с описаниями, ответ, свой ли это текст. Всегда код 0, без вывода.
+//               в .kit/inbox.jsonl (папку .kit создаёт, если её нет) — вопрос, варианты с описаниями, ответ, свой ли это текст.
+//               Всегда код 0, без вывода.
 //   --list      входящие для Claude, по порядку; последняя строка — «записей: N». Нет — «Входящих ответов нет.»
 //   --clear N   убрать первые N записей — разобранные (ответы, пришедшие после --list, остаются).
 //   --note "текст"  заметка для NOTES следующего /kit:step-done (например, «Отчёт заказчику: …» от /kit:report).
@@ -10,9 +11,9 @@
 // Файл локальный: в git не идёт (шаблоны .gitignore, запрет в secret-scan), из выкладки исключён хуком phpstorm-exclude.js.
 const fs = require('fs');
 const path = require('path');
-const { readStdinJson, resolveProjectDir, kitInfo } = require('./lib/project');
+const { readStdinJson, resolveProjectDir, kitInfo, KIT_DIR } = require('./lib/project');
 
-const INBOX = path.join('.claude', 'kit-inbox.jsonl');
+const INBOX = KIT_DIR + '/inbox.jsonl';
 
 // Ответы — в результате инструмента (так их пишет и журнал сессии), запасной путь — во входе.
 function answersOf(input) {

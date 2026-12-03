@@ -5,10 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const { PLUGIN, makeProject, runScript } = require('./helpers');
 const { paramsMd, progressMd } = require('./fixtures');
-const { readInbox } = require('../plugins/kit/scripts/decision-inbox');
+const { readInbox, INBOX: INBOX_REL } = require('../plugins/kit/scripts/decision-inbox');
 
-const INBOX = '.claude/kit-inbox.jsonl';
-const kitProject = () => makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }), '.claude/docs/progress.md': progressMd() });
+const INBOX = '.kit/inbox.jsonl';
+const kitProject = () => makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }), '.kit/progress.md': progressMd() });
 const inbox = (dir) => readInbox(path.join(dir, INBOX));
 
 // Так приходит в хук после AskUserQuestion: вопросы — во входе, ответы «вопрос → подпись или свой текст» — в результате.
@@ -53,6 +53,15 @@ test('--hook: по записи на отвеченный вопрос — ва�
   assert.equal(e[2].own, false, 'мультивыбор: подписи через «, »');
   hook(hookInput(dir, { 'Без ответа?': 'Нет' }));
   assert.equal(inbox(dir).length, 4, 'следующий вызов дописывает');
+});
+
+test('decision-inbox --hook пишет в .kit/inbox.jsonl (папки .kit нет - создаётся)', () => {
+  assert.equal(INBOX_REL.replace(/\\/g, '/'), '.kit/inbox.jsonl');
+  const dir = makeProject({ '.claude/CLAUDE.md': paramsMd({ 'Режим': 'общий' }) });
+  assert.equal(fs.existsSync(path.join(dir, '.kit')), false);
+  assert.equal(hook(hookInput(dir, ANSWERS)).code, 0);
+  assert.equal(inbox(dir).length, 3);
+  assert.equal(fs.existsSync(path.join(dir, '.claude', 'kit-inbox.jsonl')), false, 'старый путь не пишется');
 });
 
 test('--hook: вне kit-проекта, другой инструмент, нет ответов, мусор на stdin — файла нет, код 0', () => {

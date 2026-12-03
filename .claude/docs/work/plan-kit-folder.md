@@ -20,7 +20,7 @@
 - [x] 51.2 — папка kit в `lib/project.js`, признак старого формата в `lib/journal.js` (Т-2, Т-3)
 - [x] 51.3 — выкладка документов: `isDocOnServer`, `lib/deploy.js`, `ssh-deploy.js --docs`, удаление старых копий (Т-5)
 - [x] 51.4 — исключения PhpStorm, `check-closed.js`, защита снимков visual (Т-5)
-- [ ] 51.5 — служебные файлы kit: входящие, отметка `/kit:sync`, `secret-scan.js`, `pages.json`, `php-lint.js` (Т-1, Т-5)
+- [x] 51.5 — служебные файлы kit: входящие, отметка `/kit:sync`, `secret-scan.js`, `pages.json`, `php-lint.js` (Т-1, Т-5)
 - [ ] 51.6 — `kit-migrate.js`: переезд с незакоммиченной работой (Т-4)
 - [ ] 51.7 — навыки, шаблоны и раздел переезда в `/kit:project-init` (Т-6)
 - [ ] 51.8 — правило оркестратора: главный чат и чат этапа (Т-10)

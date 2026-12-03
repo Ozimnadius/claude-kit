@@ -32,7 +32,7 @@ test('ENTRY_RE и предельные числа', () => {
   assert.ok(!ENTRY_RE.test('Прод: изменения с kit'));
   assert.equal(FILE_LIMIT, 10 * 1024 * 1024);
   assert.equal(ENTRY_LIMIT, 50 * 1024 * 1024);
-  assert.equal(MARK_FILE, '.claude/kit-prod.json');
+  assert.equal(MARK_FILE, '.kit/prod.json');
 });
 
 test('classify: таблица Т-5 и отсутствие файла', () => {
@@ -532,21 +532,23 @@ test('отметка (Р-91, В-2): answered — ответы «Оставить
   assert.deepEqual(readMark(dir).answered, { absent: [], code: [], taken: [] });
 });
 
-// Р-93 (48.12б): отметка — рабочий файл kit, как .claude/kit-inbox.jsonl: не в git. .gitignore проекта её не исключает —
+// Р-93 (48.12б): отметка — рабочий файл kit, как .kit/inbox.jsonl: не в git. .gitignore проекта её не исключает —
 // writeMark дописывает строку в info/exclude общего каталога git, один раз.
-const EXCLUDE_LINE = '/.claude/kit-prod.json';
+const EXCLUDE_LINE = '/.kit/prod.json';
 const excludeOf = (dir) => {
   const f = path.join(dir, '.git', 'info', 'exclude');
   return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
 };
 const lineCount = (text) => (text || '').split('\n').filter((l) => l.trim() === EXCLUDE_LINE).length;
 
-test('отметка (Р-93): .gitignore не исключает .claude — строка в info/exclude, отметки нет в git status; повтор строку не дублирует', () => {
+test('prod: отметка .kit/prod.json; .gitignore её не исключает - строка в info/exclude с .kit/prod.json; отметки нет в git status; повтор строку не дублирует', () => {
   const dir = gitRepo({ '.gitignore': '/.idea/\n', 'a.php': '1' });
   fs.mkdirSync(path.join(dir, '.git', 'info'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.git', 'info', 'exclude'), '# свои строки'); // без перевода строки в конце
   writeMark(dir, { named: ['x.zip'], pending: [] });
   assert.deepEqual(readMark(dir).named, ['x.zip'], 'отметка записана');
+  assert.ok(fs.existsSync(path.join(dir, '.kit', 'prod.json')), 'отметка - в .kit/prod.json');
+  assert.ok(!fs.existsSync(path.join(dir, '.claude', 'kit-prod.json')), 'старый путь не пишется');
   assert.equal(git(dir, 'status', '--porcelain', '-uall'), '', 'отметки нет в git status');
   assert.equal(excludeOf(dir), '# свои строки\n' + EXCLUDE_LINE + '\n', 'перевод строки перед строкой, свои строки целы');
   writeMark(dir, { named: [], pending: [] });
@@ -554,7 +556,7 @@ test('отметка (Р-93): .gitignore не исключает .claude — с�
 });
 
 test('отметка (Р-93): нет info/exclude — файл создаётся; .gitignore отменяет исключение («!») — строка всё равно одна', () => {
-  const dir = gitRepo({ '.gitignore': '/.claude/*\n!/.claude/kit-prod.json\n', 'a.php': '1' });
+  const dir = gitRepo({ '.gitignore': '/.kit/*\n!/.kit/prod.json\n', 'a.php': '1' });
   fs.rmSync(path.join(dir, '.git', 'info'), { recursive: true, force: true });
   writeMark(dir, { named: [], pending: [] });
   assert.equal(excludeOf(dir), EXCLUDE_LINE + '\n');
@@ -563,8 +565,8 @@ test('отметка (Р-93): нет info/exclude — файл создаётс�
   assert.equal(excludeOf(dir), EXCLUDE_LINE + '\n', 'строка не дублируется, даже если git её не слушает');
 });
 
-test('отметка (Р-93): .gitignore уже исключает .claude/* — info/exclude не меняется; не git — отметка пишется без ошибки', () => {
-  const dir = gitRepo({ '.gitignore': '/.claude/*\n!/.claude/CLAUDE.md\n', 'a.php': '1' });
+test('отметка (Р-93): .gitignore уже исключает .kit/prod.json — info/exclude не меняется; не git — отметка пишется без ошибки', () => {
+  const dir = gitRepo({ '.gitignore': '/.kit/prod.json\n', 'a.php': '1' });
   const before = excludeOf(dir);
   writeMark(dir, { named: [], pending: [] });
   assert.equal(excludeOf(dir), before, 'info/exclude как был');
@@ -616,7 +618,8 @@ test('syncRules (Р-83): вне синхронизации — правила в
   const { matchRules } = require('../plugins/kit/scripts/lib/paths');
   const dir = makeProject({ '.claude/CLAUDE.md': paramsMd({ ...PARAMS, 'Не выкладывать': '/dist' }) });
   const off = (p) => !!matchRules(p, prod.syncRules(dir, kitInfo(dir)));
-  const always = ['.gitignore', 'sub/deep/.gitignore', '.gitattributes', 'a/.GITATTRIBUTES', 'dist/app.js', '.claude/x.md', '.idea/w.xml', 'kit-exec.php'];
+  const always = ['.gitignore', 'sub/deep/.gitignore', '.gitattributes', 'a/.GITATTRIBUTES', 'dist/app.js', '.claude/x.md', '.kit/progress.md', '.kit/scripts/01-x.php',
+    '.kit/prod.json', '.idea/w.xml', 'kit-exec.php'];
   for (const p of always) assert.ok(off(p), p);
   const site = ['a.php', 'src/scss/s.scss', 'gulpfile.js', '.gitignore.php', 'x.gitignore', '.htaccess', 'gitignore', 'local/.gitkeep'];
   for (const p of site) assert.ok(!off(p), 'нет deployment.xml — исключений нет: ' + p);

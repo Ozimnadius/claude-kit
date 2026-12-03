@@ -10,9 +10,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { readStdinJson, resolveProjectDir, kitInfo } = require('./lib/project');
+const { readStdinJson, resolveProjectDir, kitInfo, KIT_DIR } = require('./lib/project');
 
-const CONSOLE_DIRS = ['/.claude/scripts/', '/skills/server/scripts/'];
+// Проектные скрипты /kit:server (с 4.0.0 - в .kit/scripts) и примеры скилла server.
+const CONSOLE_DIRS = ['/' + KIT_DIR + '/scripts/', '/skills/server/scripts/'];
 
 function isConsoleScript(file, src) {
   const p = file.replace(/\\/g, '/');
