@@ -20,15 +20,14 @@ function project(target, extra = {}) {
 }
 const env = (extra = {}) => ({ KIT_SSH: FAKE, FAKE_SH: SH || '', ...extra });
 
-// «Документы на сервере: да» (этап 35): .htaccess и документы — в git, как в kit-проекте.
-// До перевода --docs на .kit (51.3) журнал kit 3.x задан явно параметром.
-const OLD_JOURNAL = { 'Журнал': '.claude/docs/progress.md' };
+// «Документы на сервере: да» (этап 35; с 4.0.0 документы - в .kit): оба .htaccess и документы - в git, как в kit-проекте.
 function docsProject(target, extra = {}) {
   return gitRepo({
-    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': target, 'Документы на сервере': 'да', ...OLD_JOURNAL, ...extra }),
+    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': target, 'Документы на сервере': 'да', ...extra }),
     '.claude/.htaccess': 'Require all denied\n',
-    '.claude/docs/progress.md': 'журнал',
-    '.claude/docs/work/plan-a.md': 'план',
+    '.kit/.htaccess': 'Require all denied\n',
+    '.kit/progress.md': 'журнал',
+    '.kit/work/plan-a.md': 'план',
     'a.php': '1',
   });
 }
@@ -66,9 +65,9 @@ test('parseResult: строки KIT_* по номерам, прочее не м�
   assert.equal(parseResult('KIT_ERR нет папки сайта').err, 'нет папки сайта');
 });
 
-test('без --go — список: изменённое, незакоммиченное, новое, удалённое; .claude и «Не выкладывать» — нет; ssh не запускается', () => {
+test('без --go — список: изменённое, незакоммиченное, новое, удалённое; .claude, .kit и «Не выкладывать» — нет; ssh не запускается', () => {
   const dir = project('ok:/srv/site', { 'Не выкладывать': '.gitignore' });
-  writeFiles(dir, { 'a.php': '2', 'new/файл с пробелом.php': 'n', '.claude/docs/x.md': 'd', '.gitignore': 'tmp/\n' });
+  writeFiles(dir, { 'a.php': '2', 'new/файл с пробелом.php': 'n', '.claude/docs/x.md': 'd', '.kit/work/x.md': 'd', '.kit/scripts/01-x.php': '<?php', '.gitignore': 'tmp/\n' });
   fs.unlinkSync(path.join(dir, 'b.php'));
   const log = path.join(tmpDir('kit-ssh-log-'), 'log.json');
   const r = runScript('ssh-deploy.js', { cwd: dir, env: env({ FAKE_SSH_LOG: log }) });
@@ -77,7 +76,7 @@ test('без --go — список: изменённое, незакоммиче
   assert.match(r.stdout, /База: \w+ \(первый коммит репозитория\)/);
   assert.match(r.stdout, /Залить \(2\):\n  a\.php\n  new\/файл с пробелом\.php/);
   assert.match(r.stdout, /Удалить \(1\):\n  b\.php/);
-  assert.doesNotMatch(r.stdout, /\.claude|\.gitignore/);
+  assert.doesNotMatch(r.stdout, /\.claude|\.kit|\.gitignore/);
   assert.ok(!fs.existsSync(log), 'без --go подключения нет');
 });
 
@@ -107,19 +106,19 @@ test('пути после -- : есть локально — залить, не�
   assert.match(r.stdout, /База: — \(пути из аргументов\)/);
   assert.match(r.stdout, /Залить \(1\):\n  a\.php/);
   assert.match(r.stdout, /Удалить \(1\):\n  gone\/x\.php/);
-  for (const bad of [['--', '.claude/CLAUDE.md'], ['--', '../x.php'], ['--', '/etc/x']]) {
+  for (const bad of [['--', '.claude/CLAUDE.md'], ['--', '.kit/progress.md'], ['--', '.kit/scripts/01-x.php'], ['--', '../x.php'], ['--', '/etc/x']]) {
     assert.equal(runScript('ssh-deploy.js', { cwd: dir, args: bad, env: env() }).code, 4, bad.join(' '));
   }
 });
 
 test('нечего заливать — код 0 без подключения и с --go; после шага со строкой «Залито на прод» без хеша — тоже', () => {
-  const dir = project('ok:/srv/site', OLD_JOURNAL);
+  const dir = project('ok:/srv/site');
   const log = path.join(tmpDir('kit-ssh-log-'), 'log.json');
   const r = runScript('ssh-deploy.js', { cwd: dir, args: ['--go'], env: env({ FAKE_SSH_LOG: log }) });
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.stdout, /Нечего заливать/);
   assert.ok(!fs.existsSync(log));
-  writeFiles(dir, { 'a.php': '2', '.claude/docs/deploy-prod.md': '## Залито на прод\n\n| Шаг | Дата | Файлы | Коммит | Проверка |\n|---|---|---|---|---|\n| 1.1 | 2026-10-15 | a.php | | ок |\n' });
+  writeFiles(dir, { 'a.php': '2', '.kit/deploy-prod.md': '## Залито на прод\n\n| Шаг | Дата | Файлы | Коммит | Проверка |\n|---|---|---|---|---|\n| 1.1 | 2026-10-15 | a.php | | ок |\n' });
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', '1.1: правка');
   const after = runScript('ssh-deploy.js', { cwd: dir, env: env() });
@@ -275,89 +274,155 @@ test('нет папки сайта на сервере — код 1, ничег�
   assert.match(r.stderr, /нет папки сайта/);
 });
 
-test('isDocOnServer: .htaccess, CLAUDE.md и docs без visual; регистр не важен; остальное в .claude и вне её — нет (этап 35)', () => {
-  const info = { visualRel: '.claude/docs/visual' };
-  for (const p of ['.claude/.htaccess', '.claude/CLAUDE.md', '.claude/claude.md', '.claude/docs/progress.md', '.Claude/Docs/work/a.md', '.claude\\docs\\archive\\b.md']) {
+test('isDocOnServer: документы .kit без scripts, visual, inbox.jsonl, prod.json; из .claude - CLAUDE.md и .htaccess; регистр не важен; прочее - нет (этап 35, с 4.0.0 - .kit)', () => {
+  const info = { visualRel: '.kit/visual' };
+  for (const p of ['.kit/work/a.md', '.kit/progress.md', '.claude/CLAUDE.md', '.claude/.htaccess', '.kit/.htaccess',
+    '.claude/claude.md', '.Kit/Work/a.md', '.kit\\archive\\b.md', '.kit/journal/decisions.md', '.kit/deploy-prod.md']) {
     assert.ok(isDocOnServer(p, info), p);
   }
-  for (const p of ['.claude/docs/visual/a.png', '.claude/skills/x/SKILL.md', '.claude/scripts/a.php', '.claude/settings.local.json', '.claude/kit-inbox.jsonl', '.claude/docsx/a.md', 'docs/progress.md', 'a.php']) {
+  for (const p of ['.kit/scripts/01-x.php', '.kit/scripts/visual/pages.json', '.KIT/Scripts/01-x.php', '.kit/visual/a.png', '.kit/inbox.jsonl', '.kit/prod.json',
+    '.claude/docs/a.md', '.claude/settings.json', '.claude/skills/x/SKILL.md', '.claude/scripts/a.php', '.claude/kit-inbox.jsonl',
+    '.kit', '.kitx/a.md', 'local/.kit/a.md', 'docs/progress.md', 'a.php']) {
     assert.ok(!isDocOnServer(p, info), p);
   }
+  // снимки - в папке документов (visualRel), даже если журнал не в корне .kit
+  assert.ok(!isDocOnServer('.kit/sub/visual/a.png', { visualRel: '.kit/sub/visual' }));
 });
 
-test('--docs: изменённые, новые и удалённые документы; .htaccess первым; служебное в .claude, снимки и сайт — нет; основная заливка — без .claude (этап 35)', () => {
-  const dir = docsProject('ok:/srv/site', { 'Не выкладывать': '.idea, .git, .claude, .claude/docs/work/secret.md' });
+test('--docs: изменённые, новые и удалённые документы; оба .htaccess первыми; служебное в .claude и .kit, снимки и сайт - нет; основная заливка - без .claude и .kit (этап 35, с 4.0.0 - .kit)', () => {
+  const dir = docsProject('ok:/srv/site', { 'Не выкладывать': '.idea, .git, .claude, .kit, .kit/work/secret.md' });
   writeFiles(dir, {
-    '.claude/docs/progress.md': 'журнал 2', '.claude/docs/archive/plan-b.md': 'новый', '.claude/docs/work/secret.md': 'нет',
-    '.claude/docs/visual/a.png': 'снимок', '.claude/skills/x/SKILL.md': 's', '.claude/scripts/a.php': 'p',
-    '.claude/settings.local.json': '{}', '.claude/kit-inbox.jsonl': '', 'a.php': '2',
+    '.kit/progress.md': 'журнал 2', '.kit/archive/plan-b.md': 'новый', '.kit/work/secret.md': 'нет',
+    '.kit/visual/a.png': 'снимок', '.kit/scripts/01-x.php': 'p', '.kit/inbox.jsonl': '', '.kit/prod.json': '{}',
+    '.claude/skills/x/SKILL.md': 's', '.claude/settings.local.json': '{}', 'a.php': '2',
   });
-  fs.unlinkSync(path.join(dir, '.claude', 'docs', 'work', 'plan-a.md'));
+  fs.unlinkSync(path.join(dir, '.kit', 'work', 'plan-a.md'));
   const log = path.join(tmpDir('kit-ssh-log-'), 'log.json');
   const r = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs'], env: env({ FAKE_SSH_LOG: log }) });
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stdout, /Документы — залить \(3\):\n  \.claude\/\.htaccess\n  \.claude\/docs\/progress\.md\n  \.claude\/docs\/archive\/plan-b\.md\n/);
-  assert.match(r.stdout, /Документы — удалить \(1\):\n  \.claude\/docs\/work\/plan-a\.md/);
-  assert.doesNotMatch(r.stdout, /secret|visual|skills|scripts|settings\.local|kit-inbox|a\.php/);
+  assert.match(r.stdout, /Документы — залить \(4\):\n  \.claude\/\.htaccess\n  \.kit\/\.htaccess\n  \.kit\/progress\.md\n  \.kit\/archive\/plan-b\.md\n/);
+  assert.match(r.stdout, /Документы — удалить \(1\):\n  \.kit\/work\/plan-a\.md/);
+  assert.doesNotMatch(r.stdout, /secret|visual|skills|scripts|settings\.local|inbox|prod\.json|a\.php/);
   assert.ok(!fs.existsSync(log), 'без --go подключения нет');
   const main = runScript('ssh-deploy.js', { cwd: dir, env: env() });
   assert.equal(main.code, 0, main.stderr);
   assert.match(main.stdout, /Залить \(1\):\n  a\.php\n/);
-  assert.doesNotMatch(main.stdout, /\.claude/);
+  assert.doesNotMatch(main.stdout, /\.claude|\.kit/);
 });
 
-test('--docs: документы не менялись — «Нечего заливать» без подключения, один .htaccess не едет; --all — все документы набора без удалений (этап 35)', () => {
+test('--docs: документы не менялись - «Нечего заливать» без подключения, одни .htaccess не едут; --all - все документы набора без удалений (этап 35, с 4.0.0 - .kit)', () => {
   const dir = docsProject('ok:/srv/site');
-  writeFiles(dir, { 'a.php': '2', '.claude/skills/x/SKILL.md': 's', '.claude/docs/visual/a.png': 'снимок' });
+  writeFiles(dir, { 'a.php': '2', '.claude/skills/x/SKILL.md': 's', '.kit/visual/a.png': 'снимок', '.kit/scripts/01-x.php': 'p', '.kit/inbox.jsonl': '' });
   const log = path.join(tmpDir('kit-ssh-log-'), 'log.json');
   const none = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env({ FAKE_SSH_LOG: log }) });
   assert.equal(none.code, 0, none.stderr);
   assert.match(none.stdout, /Нечего заливать/);
   assert.ok(!fs.existsSync(log), 'подключения нет');
-  fs.unlinkSync(path.join(dir, '.claude', 'docs', 'work', 'plan-a.md'));
+  fs.unlinkSync(path.join(dir, '.kit', 'work', 'plan-a.md'));
   const all = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs', '--all'], env: env() });
   assert.equal(all.code, 0, all.stderr);
   assert.match(all.stdout, /База: — \(все документы, --all\)/);
-  assert.match(all.stdout, /Документы — залить \(3\):\n  \.claude\/\.htaccess\n  \.claude\/CLAUDE\.md\n  \.claude\/docs\/progress\.md\n/);
+  assert.match(all.stdout, /Документы — залить \(4\):\n  \.claude\/\.htaccess\n  \.kit\/\.htaccess\n  \.claude\/CLAUDE\.md\n  \.kit\/progress\.md\n\n/);
   assert.match(all.stdout, /Документы — удалить \(0\):/);
 });
 
-test('--docs: «Документы на сервере» не «да» — код 2; нет .claude/.htaccess — код 2; --all без --docs и --docs с путями — код 4 (этап 35)', () => {
+test('--docs: «Документы на сервере» не «да» - код 2; нет .kit/.htaccess - код 2, на сервер ничего не ушло; нет .claude/.htaccess - код 2, когда уезжает .claude/CLAUDE.md; --all без --docs и --docs с путями - код 4 (этап 35, с 4.0.0)', () => {
   const off = docsProject('ok:/srv/site', { 'Документы на сервере': 'нет' });
   const r = runScript('ssh-deploy.js', { cwd: off, args: ['--docs'], env: env() });
   assert.equal(r.code, 2);
   assert.match(r.stderr, /документы на сервер не выкладываются/);
-  const noDeny = docsProject('ok:/srv/site');
-  fs.unlinkSync(path.join(noDeny, '.claude', '.htaccess'));
-  const d = runScript('ssh-deploy.js', { cwd: noDeny, args: ['--docs', '--all'], env: env() });
-  assert.equal(d.code, 2);
-  assert.match(d.stderr, /нет \.claude\/\.htaccess/);
-  assert.equal(runScript('ssh-deploy.js', { cwd: noDeny, args: ['--all'], env: env() }).code, 4);
-  assert.equal(runScript('ssh-deploy.js', { cwd: noDeny, args: ['--docs', '--', '.claude/docs/progress.md'], env: env() }).code, 4);
+  const log = path.join(tmpDir('kit-ssh-log-'), 'log.json');
+  const noKit = docsProject('ok:/srv/site');
+  fs.unlinkSync(path.join(noKit, '.kit', '.htaccess'));
+  writeFiles(noKit, { '.kit/progress.md': 'журнал 2' });
+  for (const args of [['--docs', '--all', '--go'], ['--docs', '--go']]) {
+    const d = runScript('ssh-deploy.js', { cwd: noKit, args, env: env({ FAKE_SSH_LOG: log }) });
+    assert.equal(d.code, 2, args.join(' '));
+    assert.match(d.stderr, /нет \.kit\/\.htaccess/);
+    assert.match(d.stderr, /на сервер ничего не ушло/);
+  }
+  assert.ok(!fs.existsSync(log), 'подключения не было');
+  // нет .claude/.htaccess: уезжает .claude/CLAUDE.md - отказ; меняются только документы .kit - заливка идёт,
+  // а удалённый локально .claude/.htaccess на сервере не удаляется
+  const noClaude = docsProject('ok:/srv/site');
+  fs.unlinkSync(path.join(noClaude, '.claude', '.htaccess'));
+  const c = runScript('ssh-deploy.js', { cwd: noClaude, args: ['--docs', '--all', '--go'], env: env({ FAKE_SSH_LOG: log }) });
+  assert.equal(c.code, 2, c.stdout + c.stderr);
+  assert.match(c.stderr, /нет \.claude\/\.htaccess/);
+  assert.match(c.stderr, /на сервер ничего не ушло/);
+  assert.ok(!fs.existsSync(log), 'подключения не было');
+  writeFiles(noClaude, { '.kit/progress.md': 'журнал 2' });
+  const k = runScript('ssh-deploy.js', { cwd: noClaude, args: ['--docs'], env: env() });
+  assert.equal(k.code, 0, k.stdout + k.stderr);
+  assert.match(k.stdout, /Документы — залить \(2\):\n  \.kit\/\.htaccess\n  \.kit\/progress\.md\n\nДокументы — удалить \(0\):/);
+  assert.equal(runScript('ssh-deploy.js', { cwd: noKit, args: ['--all'], env: env() }).code, 4);
+  assert.equal(runScript('ssh-deploy.js', { cwd: noKit, args: ['--docs', '--', '.kit/progress.md'], env: env() }).code, 4);
 });
 
-test('--docs --go через локальный sh: документы записаны, удалённое удалено, md5 сверен, строки DEPLOY нет; повтор — снова 0 (этап 35)', { skip: !SH }, async () => {
+test('--docs --go через локальный sh: документы записаны, удалённое удалено, md5 сверен, строки DEPLOY нет; повтор - снова 0 (этап 35, с 4.0.0 - .kit)', { skip: !SH }, async () => {
   const server = tmpDir('kit-server-');
-  writeFiles(server, { '.claude/docs/work/plan-a.md': 'план' });
+  writeFiles(server, { '.kit/work/plan-a.md': 'план' });
   const dir = docsProject('sh:' + shPath(server));
-  writeFiles(dir, { '.claude/docs/progress.md': 'журнал шага 35.1\n' });
-  fs.unlinkSync(path.join(dir, '.claude', 'docs', 'work', 'plan-a.md'));
+  writeFiles(dir, { '.kit/progress.md': 'журнал шага 35.1\n' });
+  fs.unlinkSync(path.join(dir, '.kit', 'work', 'plan-a.md'));
   const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
   assert.equal(r.code, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /Залито и сверено: 2 из 2/);
+  assert.match(r.stdout, /Залито и сверено: 3 из 3/);
   assert.match(r.stdout, /Удалено: 1 из 1/);
   assert.doesNotMatch(r.stdout, /DEPLOY Файлы/);
   assert.equal(fs.readFileSync(path.join(server, '.claude', '.htaccess'), 'utf8'), 'Require all denied\n');
-  assert.equal(fs.readFileSync(path.join(server, '.claude', 'docs', 'progress.md'), 'utf8'), 'журнал шага 35.1\n');
+  assert.equal(fs.readFileSync(path.join(server, '.kit', '.htaccess'), 'utf8'), 'Require all denied\n');
+  assert.equal(fs.readFileSync(path.join(server, '.kit', 'progress.md'), 'utf8'), 'журнал шага 35.1\n');
+  assert.ok(!fs.existsSync(path.join(server, '.kit', 'work', 'plan-a.md')));
+  const again = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+});
+
+test('--docs --go после переезда на kit 4.0 через локальный sh: документы .kit залиты, старые копии .claude/docs удалены; снимки, правила, скрипты и сайт на сервере не тронуты', { skip: !SH }, async () => {
+  const server = tmpDir('kit-server-');
+  // на сервере - заливка документов kit 3.x, снимок visual, проектный скрипт и сайт
+  writeFiles(server, {
+    '.claude/.htaccess': 'Require all denied\n', '.claude/CLAUDE.md': 'правила на сервере',
+    '.claude/docs/progress.md': 'журнал', '.claude/docs/work/plan-a.md': 'план', '.claude/docs/visual/before/home.png': 'снимок',
+    '.claude/scripts/01-x.php': '<?php', 'a.php': '1', 'b.php': 'сайт',
+  });
+  const dir = gitRepo({
+    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': 'sh:' + shPath(server), 'Документы на сервере': 'да',
+      'Не выкладывать': '.idea, .git, .claude, .kit' }),
+    '.claude/.htaccess': 'Require all denied\n', '.claude/docs/progress.md': 'журнал', '.claude/docs/work/plan-a.md': 'план',
+    '.claude/scripts/01-x.php': '<?php', 'a.php': '1', 'b.php': 'сайт',
+  });
+  // переезд, как kit-migrate.js: git mv по одному, .kit/.htaccess - новый; в том же диапазоне шаг удалил b.php
+  fs.mkdirSync(path.join(dir, '.kit', 'work'), { recursive: true });
+  fs.mkdirSync(path.join(dir, '.kit', 'scripts'), { recursive: true });
+  for (const [from, to] of [['.claude/docs/progress.md', '.kit/progress.md'], ['.claude/docs/work/plan-a.md', '.kit/work/plan-a.md'],
+    ['.claude/scripts/01-x.php', '.kit/scripts/01-x.php']]) git(dir, 'mv', from, to);
+  writeFiles(dir, { '.kit/.htaccess': 'Require all denied\n' });
+  git(dir, 'rm', '-q', 'b.php');
+  git(dir, 'commit', '-q', '-m', '51.10: переезд на kit 4.0');
+  const r = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /Документы — залить \(4\):\n  \.claude\/\.htaccess\n  \.kit\/\.htaccess\n  \.kit\/progress\.md\n  \.kit\/work\/plan-a\.md\n/);
+  assert.match(r.stdout, /Документы — удалить \(2\):\n  \.claude\/docs\/progress\.md\n  \.claude\/docs\/work\/plan-a\.md\n/);
+  assert.match(r.stdout, /Залито и сверено: 4 из 4/);
+  assert.match(r.stdout, /Удалено: 2 из 2/);
+  assert.equal(fs.readFileSync(path.join(server, '.kit', '.htaccess'), 'utf8'), 'Require all denied\n');
+  assert.equal(fs.readFileSync(path.join(server, '.kit', 'work', 'plan-a.md'), 'utf8'), 'план');
+  assert.ok(!fs.existsSync(path.join(server, '.claude', 'docs', 'progress.md')));
   assert.ok(!fs.existsSync(path.join(server, '.claude', 'docs', 'work', 'plan-a.md')));
+  assert.ok(!fs.existsSync(path.join(server, '.kit', 'scripts')), 'проектные скрипты .kit не уезжают');
+  assert.equal(fs.readFileSync(path.join(server, '.claude', 'docs', 'visual', 'before', 'home.png'), 'utf8'), 'снимок');
+  assert.equal(fs.readFileSync(path.join(server, '.claude', 'CLAUDE.md'), 'utf8'), 'правила на сервере');
+  assert.equal(fs.readFileSync(path.join(server, '.claude', 'scripts', '01-x.php'), 'utf8'), '<?php');
+  assert.equal(fs.readFileSync(path.join(server, 'b.php'), 'utf8'), 'сайт', 'удаление файла сайта --docs не трогает');
   const again = await runScriptAsync('ssh-deploy.js', { cwd: dir, args: ['--docs', '--go'], env: env() });
   assert.equal(again.code, 0, again.stdout + again.stderr);
 });
 
 test('ssh-deploy.js (список): после синхронизации — файлы шага есть, файлов синхронизации нет; коммит синхронизации другого окружения не в счёт; --docs — как прежде', () => {
   const dir = gitRepo({
-    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': 'ok:/srv/site', 'SSH дев': 'ok:/srv/dev', 'Документы на сервере': 'да', ...OLD_JOURNAL }),
-    '.claude/.htaccess': 'Require all denied\n', '.claude/docs/progress.md': 'журнал', '.claude/docs/work/plan-a.md': 'план',
+    '.claude/CLAUDE.md': paramsMd({ 'Выкладка': 'Claude по SSH', 'Окружение': 'прод', 'SSH прод': 'ok:/srv/site', 'SSH дев': 'ok:/srv/dev', 'Документы на сервере': 'да' }),
+    '.claude/.htaccess': 'Require all denied\n', '.kit/.htaccess': 'Require all denied\n', '.kit/progress.md': 'журнал', '.kit/work/plan-a.md': 'план',
     'a.php': '1', 'b.php': 'old', 'local/keep.php': 'k',
   });
   const commit = (msg) => {
@@ -365,10 +430,10 @@ test('ssh-deploy.js (список): после синхронизации — ф
     git(dir, 'commit', '-q', '-m', msg);
   };
   // закоммиченный, но не залитый шаг
-  writeFiles(dir, { 'a.php': 'шаг', '.claude/docs/progress.md': 'журнал шага' });
+  writeFiles(dir, { 'a.php': 'шаг', '.kit/progress.md': 'журнал шага' });
   commit('1.1: шаг');
   // синхронизация с продом: изменённый, новый и удалённый на сервере файлы (и документ — для --docs)
-  writeFiles(dir, { 'b.php': 'сервер', 'n/новый.php': 'сервер', '.claude/docs/work/plan-a.md': 'план с сервера' });
+  writeFiles(dir, { 'b.php': 'сервер', 'n/новый.php': 'сервер', '.kit/work/plan-a.md': 'план с сервера' });
   fs.unlinkSync(path.join(dir, 'local', 'keep.php'));
   commit('Прод: изменения без kit на 2026-10-30 (4 файла)');
   // синхронизация с девом — для заливки на прод не в счёт
@@ -389,7 +454,7 @@ test('ssh-deploy.js (список): после синхронизации — ф
 
   const docs = runScript('ssh-deploy.js', { cwd: dir, args: ['--docs'], env: env() });
   assert.equal(docs.code, 0, docs.stderr);
-  assert.match(docs.stdout, /Документы — залить \(3\):\n  \.claude\/\.htaccess\n  \.claude\/docs\/progress\.md\n  \.claude\/docs\/work\/plan-a\.md\n/);
+  assert.match(docs.stdout, /Документы — залить \(4\):\n  \.claude\/\.htaccess\n  \.kit\/\.htaccess\n  \.kit\/progress\.md\n  \.kit\/work\/plan-a\.md\n/);
   assert.doesNotMatch(docs.stdout, /синхронизацией/);
 
   const back = runScript('ssh-deploy.js', { cwd: dir, args: ['--', 'b.php'], env: env() });

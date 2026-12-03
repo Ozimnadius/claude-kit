@@ -68,22 +68,28 @@ function serverEnv(params) {
 }
 
 // «Документы на сервере: да» (с 2.6.0): из .claude на сервер уезжают только эти имена — автозаливкой PhpStorm
-// (phpstorm-exclude.js) и заливкой по SSH (ssh-deploy.js --docs, с 2.18.0). Снимки visual внутри docs — нет.
+// (phpstorm-exclude.js). Снимки visual внутри docs — нет. Заливка по SSH (ssh-deploy.js --docs) с 4.0.0 - по CLAUDE_KEEP и KIT_LOCAL.
 const DOCS_KEEP = ['docs', 'CLAUDE.md', '.htaccess'];
+
+// «Документы на сервере: да» (с 4.0.0): из .claude на сервер уезжают только эти имена, из папки kit - всё, кроме KIT_LOCAL
+// (проектные скрипты /kit:server, снимки visual, входящие ответы, отметка /kit:sync - только локально).
+const CLAUDE_KEEP = ['CLAUDE.md', '.htaccess'];
+const KIT_LOCAL = ['scripts', 'visual', 'inbox.jsonl', 'prod.json'];
 
 function docsOnServer(params) {
   return /^да$/i.test(String(params.get('Документы на сервере', '')).trim());
 }
 
-// Путь от корня проекта входит в документы на сервере: .claude/.htaccess, .claude/CLAUDE.md, .claude/docs/… без снимков
-// visual. Регистр не важен (Windows).
+// Путь от корня проекта входит в документы на сервере: .claude/CLAUDE.md, .claude/.htaccess, .kit/… без KIT_LOCAL и без
+// снимков папки документов (info.visualRel). Регистр не важен (Windows).
 function isDocOnServer(rel, info) {
   const p = slash(rel).toLowerCase();
-  const visual = slash(info.visualRel).toLowerCase() + '/';
-  return DOCS_KEEP.some((n) => {
-    const k = '.claude/' + n.toLowerCase();
-    return p === k || p.startsWith(k + '/');
-  }) && !p.startsWith(visual);
+  const under = (k) => p === k || p.startsWith(k + '/');
+  if (CLAUDE_KEEP.some((n) => under('.claude/' + n.toLowerCase()))) return true;
+  const kit = KIT_DIR.toLowerCase();
+  if (!p.startsWith(kit + '/')) return false;
+  if (KIT_LOCAL.some((n) => under(kit + '/' + n.toLowerCase()))) return false;
+  return !(info && info.visualRel && under(slash(info.visualRel).toLowerCase()));
 }
 
 // Подсказка к отказам стражей и остановкам kit-commit.js (с 3.4.3): в правилах старта на неё нет места (худший случай
@@ -91,4 +97,4 @@ function isDocOnServer(rel, info) {
 const KIT_LIMIT_HINT = 'Если это ограничение kit мешает задаче и штатного пути нет — не обходи его молча: опиши проблему пользователю '
   + 'и дай готовый промт для отдельной сессии в репозитории claude-kit.';
 
-module.exports = { KIT_DIR, JOURNAL_DEFAULTS, readStdinJson, resolveProjectDir, kitInfo, serverEnv, DOCS_KEEP, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };
+module.exports = { KIT_DIR, JOURNAL_DEFAULTS, readStdinJson, resolveProjectDir, kitInfo, serverEnv, DOCS_KEEP, CLAUDE_KEEP, KIT_LOCAL, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };

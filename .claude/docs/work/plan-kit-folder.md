@@ -18,7 +18,7 @@
 
 - [x] 51.1 — спек и план этапа 51
 - [x] 51.2 — папка kit в `lib/project.js`, признак старого формата в `lib/journal.js` (Т-2, Т-3)
-- [ ] 51.3 — выкладка документов: `isDocOnServer`, `lib/deploy.js`, `ssh-deploy.js --docs`, удаление старых копий (Т-5)
+- [x] 51.3 — выкладка документов: `isDocOnServer`, `lib/deploy.js`, `ssh-deploy.js --docs`, удаление старых копий (Т-5)
 - [ ] 51.4 — исключения PhpStorm, `check-closed.js`, защита снимков visual (Т-5)
 - [ ] 51.5 — служебные файлы kit: входящие, отметка `/kit:sync`, `secret-scan.js`, `pages.json`, `php-lint.js` (Т-1, Т-5)
 - [ ] 51.6 — `kit-migrate.js`: переезд с незакоммиченной работой (Т-4)
@@ -35,7 +35,7 @@
 - Файлы - UTF-8 без BOM, LF. Только встроенные модули Node.
 - Имена из спека: папка `.kit`; `.kit/progress.md`, `.kit/deploy-prod.md`, `.kit/journal/`, `.kit/work/`, `.kit/archive/`, `.kit/scripts/` (проектные скрипты `/kit:server`), `.kit/scripts/visual/pages.json`, `.kit/visual/` (снимки, не в git), `.kit/inbox.jsonl` и `.kit/prod.json` (не в git), `.kit/.htaccess` (`Require all denied`, шаблон `skills/project-init/templates/htaccess-deny`).
 - В `.kit/` не бывает файлов `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`.
-- Одна раскладка: `.claude/docs`, `.claude/scripts`, `kit-inbox.jsonl`, `kit-prod.json` остаются только в `kit-migrate.js`, в `oldFormat` и в разделе переезда `/kit:project-init`; запасного чтения старых путей нет.
+- Одна раскладка: `.claude/docs`, `.claude/scripts`, `kit-inbox.jsonl`, `kit-prod.json` остаются только в `kit-migrate.js`, в `oldFormat`, в удалении старых копий на сервере (`OLD_DOCS` в `lib/deploy.js`, с 51.3) и в разделе переезда `/kit:project-init`; запасного чтения старых путей нет.
 - Не трогать: `.claude/worktrees`, `.claude/skills` (`bitrix-skills.js`), `.claude/settings*.json`, чтение параметров `lib/params.js`, `kit-commit.js`.
 - `.kit` - в «Не выкладывать» всегда; заливка документов (PhpStorm при «Документы на сервере: да», `ssh-deploy.js --docs`) эту запись пропускает, как сейчас запись `.claude`.
 - Пределы тестов: `skills/step-done/SKILL.md` ≤ 14 336 байт (сейчас 14 332), `skills/matt/SKILL.md` ≤ 12 288 (сейчас 12 285) - правки в них только заменой путей, без новых фраз.
@@ -179,11 +179,11 @@
 1. Тесты:
    - `шаблон CLAUDE.md: «Журнал: .kit/progress.md», «План выкладки: .kit/deploy-prod.md», в «Не выкладывать» всегда .claude и .kit, нет .claude/docs`;
    - `шаблоны .gitignore: /.kit/visual/, /.kit/inbox.jsonl, /.kit/prod.json; нет !/.claude/docs/ и !/.claude/scripts/`;
-   - `навыки, шаблоны и скрипты: нет .claude/docs, .claude/scripts, kit-inbox.jsonl, kit-prod.json вне kit-migrate.js, oldFormat и раздела переезда project-init`;
+   - `навыки, шаблоны и скрипты: нет .claude/docs, .claude/scripts, kit-inbox.jsonl, kit-prod.json вне kit-migrate.js, oldFormat, OLD_DOCS в lib/deploy.js и раздела переезда project-init`;
    - `project-init: раздел переезда вызывает kit-migrate.js --check и --go --id`;
    - пределы размера `step-done` и `matt` - прежние тесты.
 2. `npm test` - новые тесты падают.
-3. `/kit:project-init`: новый проект - сразу `.kit/`; раздел «Перенос `.claude/docs` в `.kit`» по Т-4 спека: исключения (`phpstorm-exclude.js --check`, код 1 - сначала п. 4.0), старые копии на сервере (`check-closed.js <адрес> --dirs .claude/docs`, лежащие на сервере - в DEPLOY `Удалить`), `kit-migrate.js --check` (показать), `--go --id <ID шага>`, пути `.claude/docs` в тексте правил - с согласия пользователя (Edit), при «да» - заливка документов (`.kit/.htaccess` первым) и `check-closed`, закрытие `/kit:step-done` (SUMMARY - переезд и хеш его коммита), в итог пользователю - чаты этапов, открытые до переезда, знают старые пути. Раздел «Перенос `docs/` в `.claude/docs`» - цель `.kit/`. Признак «журнал не в .kit» - в список признаков переезда. Остальные навыки и шаблоны - замена путей. В ядре `step-done` фразу про отказ приложения не добавлять: места нет (4 байта), а текст отказа приложения сам велит сказать пользователю, что хотели поменять.
+3. `/kit:project-init`: новый проект - сразу `.kit/`; раздел «Перенос `.claude/docs` в `.kit`» по Т-4 спека: исключения (`phpstorm-exclude.js --check`, код 1 - сначала п. 4.0), старые копии на сервере (`check-closed.js <адрес> --dirs .claude/docs`, лежащие на сервере - в DEPLOY `Удалить`), `kit-migrate.js --check` (показать), `--go --id <ID шага>`, пути `.claude/docs` в тексте правил - с согласия пользователя (Edit), при «да» - заливка документов (`.kit/.htaccess` первым) и `check-closed`; при «Claude по SSH» и «да» - сразу после `--go`: `ssh-deploy.js --docs --go --base <коммит до переезда>` (родитель коммита переезда): зальёт все документы `.kit` и удалит старые копии `.claude/docs` - иначе база шага по ID (`commitOfStep`) может оказаться самим коммитом переезда и старые копии не удалятся (находка исполнителя 51.3), закрытие `/kit:step-done` (SUMMARY - переезд и хеш его коммита), в итог пользователю - чаты этапов, открытые до переезда, знают старые пути. Раздел «Перенос `docs/` в `.claude/docs`» - цель `.kit/`. Признак «журнал не в .kit» - в список признаков переезда. Остальные навыки и шаблоны - замена путей. В ядре `step-done` фразу про отказ приложения не добавлять: места нет (4 байта), а текст отказа приложения сам велит сказать пользователю, что хотели поменять.
 4. `npm test` - всё зелёное.
 
 ## 51.8 - правило оркестратора: главный чат и чат этапа

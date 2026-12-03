@@ -3,15 +3,16 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { isDocOnServer } = require('./project');
+const { KIT_DIR, isDocOnServer } = require('./project');
 const { getSection, parseTable } = require('./md');
 const { parseRules, matchRules } = require('./paths');
 
 // Как у хука исключений PhpStorm (phpstorm-exclude.js): .claude в корне (правила, документы, скрипты)
-// на сервер не выкладывается никогда. Файл-канал /kit:server
+// на сервер не выкладывается никогда. Папка kit .kit в корне (с 4.0.0: документы, проектные скрипты /kit:server) - тоже:
+// ручная выкладка её не везёт, документы - только заливка документов (docsChanges). Файл-канал /kit:server
 // (/kit-exec.php, только в корне) — служебный: его кладёт и удаляет Claude, в списки выкладки он не входит.
 // Служебные папки superpowers — как у хука исключений: в них спеки, планы и макеты, а не сайт.
-const ALWAYS_SKIP = ['.git', '.idea', '/.claude', '/kit-exec.php', '/.superpowers', '/.worktrees', '/docs/superpowers'];
+const ALWAYS_SKIP = ['.git', '.idea', '/.claude', '/' + KIT_DIR, '/kit-exec.php', '/.superpowers', '/.worktrees', '/docs/superpowers'];
 
 function skipRules(info) {
   return parseRules([...ALWAYS_SKIP, ...info.params.list('Не выкладывать')]);
@@ -102,34 +103,47 @@ function changes(cwd, base, rules, exclude = new Set(), include = []) {
 }
 
 // Документы на сервер («Документы на сервере: да», ssh-deploy.js --docs, с 2.18.0). Записи «Не выкладывать», которые
-// закрывают .claude целиком, — для ручной выкладки; документам они не мешают (как у хука PhpStorm). Остальные — действуют.
+// закрывают .claude или .kit целиком, — для ручной выкладки; документам они не мешают (как у хука PhpStorm). Остальные — действуют.
 function docsRules(info) {
-  return parseRules(info.params.list('Не выкладывать').filter((r) => !/^\/?\.claude\/?$/i.test(String(r).trim())));
+  const whole = (r) => ['.claude', KIT_DIR].includes(String(r).trim().replace(/^\/|\/$/g, '').toLowerCase());
+  return parseRules(info.params.list('Не выкладывать').filter((r) => !whole(r)));
 }
 
-const HTACCESS = '.claude/.htaccess';
+// Закрывают папки документов на сервере - уезжают первыми, какие есть на диске.
+const DOCS_HTACCESS = ['.claude/.htaccess', KIT_DIR + '/.htaccess'];
+
+// Старые копии документов на сервере (kit 3.x: .claude/docs без снимков visual): после переезда в .kit (kit-migrate.js) их
+// удаляет следующая заливка документов. Только удаление: залить по этим путям нечего, isDocOnServer их не пускает.
+const OLD_DOCS = '.claude/docs/';
+const OLD_VISUAL = OLD_DOCS + 'visual/';
+const isOldDoc = (p) => p.toLowerCase().startsWith(OLD_DOCS) && !p.toLowerCase().startsWith(OLD_VISUAL);
+const isHtaccess = (p) => /(^|\/)\.htaccess$/i.test(p);
 
 // all — все документы на диске (отслеживаемые и новые неигнорируемые), без удалений; иначе — изменения от base до папки
-// проекта. Есть что залить или удалить — .claude/.htaccess (если он на диске) первым: папка закрыта раньше, чем на сервер
-// попадёт первый документ, а удалённый на сервере .htaccess восстанавливается.
+// проекта. Удаляются на сервере только документы (isDocOnServer) и старые копии .claude/docs; .htaccess - никогда: без него
+// папка открыта снаружи. Переименование .claude/docs/X → .kit/X changes() видит как удаление старого пути и новый файл
+// (git diff --no-renames), поэтому старая сторона попадает в del. Есть что залить или удалить — оба .htaccess (какие на
+// диске) первыми: папки закрыты раньше, чем на сервер попадёт первый документ, а удалённый на сервере .htaccess восстанавливается.
 function docsChanges(cwd, info, { base = null, all = false } = {}) {
   const rules = docsRules(info);
   const keep = (p) => isDocOnServer(p, info) && !matchRules(p, rules);
   let upload;
   let del = [];
   if (all) {
-    const listed = (extra) => git(cwd, ['ls-files', '-z', ...extra, '--', '.claude']).out.split('\0').filter(Boolean);
+    const listed = (extra) => git(cwd, ['ls-files', '-z', ...extra, '--', '.claude', KIT_DIR]).out.split('\0').filter(Boolean);
     upload = [...listed([]), ...listed(['--others', '--exclude-standard'])]
       .filter((p) => keep(p) && fs.existsSync(path.join(cwd, p)))
       .map((p) => ({ status: 'M', path: p }));
   } else {
     const ch = changes(cwd, base, rules);
     upload = ch.upload.filter((it) => keep(it.path));
-    del = ch.del.filter((it) => keep(it.path));
+    del = ch.del.filter((it) => (keep(it.path) || isOldDoc(it.path)) && !isHtaccess(it.path));
   }
-  upload = upload.filter((it) => it.path.toLowerCase() !== HTACCESS);
-  if ((upload.length || del.length) && fs.existsSync(path.join(cwd, HTACCESS))) upload.unshift({ status: 'M', path: HTACCESS });
+  upload = upload.filter((it) => !DOCS_HTACCESS.includes(it.path.toLowerCase()));
+  if (upload.length || del.length) {
+    upload.unshift(...DOCS_HTACCESS.filter((h) => fs.existsSync(path.join(cwd, h))).map((h) => ({ status: 'M', path: h })));
+  }
   return { upload, del };
 }
 
-module.exports = { ALWAYS_SKIP, skipRules, git, sectionOf, isSsh, commitOfStep, baseFromPlan, resolveBase, changes, docsRules, docsChanges };
+module.exports = { ALWAYS_SKIP, skipRules, git, sectionOf, isSsh, commitOfStep, baseFromPlan, resolveBase, changes, docsRules, DOCS_HTACCESS, docsChanges };

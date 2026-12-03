@@ -8,8 +8,11 @@
 //                                                                                 локально — залить, нет — удалить
 //   node ssh-deploy.js [--env прод|дев] [--base <коммит>] [--timeout сек] --docs [--all] [--go]
 //                                                                                 документы на сервер («Документы на сервере: да»):
-//                                                                                 .claude/.htaccess (первым), .claude/CLAUDE.md,
-//                                                                                 .claude/docs без visual — изменённые с базы;
+//                                                                                 .claude/.htaccess и .kit/.htaccess (первыми),
+//                                                                                 .claude/CLAUDE.md, .kit без scripts, visual,
+//                                                                                 inbox.jsonl, prod.json - изменённые с базы;
+//                                                                                 удаляются и старые копии .claude/docs (после
+//                                                                                 переезда на kit 4.0), .htaccess - никогда;
 //                                                                                 --all — все, без удалений (первая заливка)
 //   node ssh-deploy.js [--env прод|дев] [--base <коммит>] [--timeout сек] --md5   сверить по md5 с сервером, ничего не
 //                                                                                 записывая (с 3.2.0): файлы шага скачаны с
@@ -22,7 +25,7 @@
 // отличаются — заливаются или удаляются, даже если от базы разницы нет (entryDeploy, lib/prod.js, с 48.10); --docs и пути
 // после -- — без этого.
 // Коды: 0 — залито и сверено (или нечего; с --md5 — всё совпало с сервером); 1 — часть не вышла (с --md5 — есть различия); 2 — SSH не задан или параметр неверный; с --docs —
-// «Документы на сервере» не «да» или нет .claude/.htaccess;
+// «Документы на сервере» не «да», нет .kit/.htaccess или нет .claude/.htaccess, когда уезжает .claude/CLAUDE.md;
 // 3 — нет подключения, обрыв, вышло время; 4 — аргументы, git, недопустимый путь (на сервер ничего не ушло).
 const fs = require('fs');
 const path = require('path');
@@ -208,8 +211,8 @@ async function main(argv) {
       console.error('ssh-deploy: документы на сервер не выкладываются (параметр «Документы на сервере» — не «да»)');
       return 2;
     }
-    if (!fs.existsSync(path.join(cwd, '.claude', '.htaccess'))) {
-      console.error('ssh-deploy: нет .claude/.htaccess — документы были бы открыты снаружи; создайте его (/kit:project-init) — на сервер ничего не ушло');
+    if (!fs.existsSync(path.join(cwd, info.htaccessRel))) {
+      console.error('ssh-deploy: нет ' + info.htaccessRel + ' - документы были бы открыты снаружи; создайте его (/kit:project-init) - на сервер ничего не ушло');
       return 2;
     }
   }
@@ -249,6 +252,11 @@ async function main(argv) {
       ({ upload, del, excluded } = changes(cwd, b.base, rules, ed.exclude, ed.include));
       synced = excluded.map((it) => it.path);
     }
+  }
+  // Из .claude уезжает CLAUDE.md (правила и параметры) - без .claude/.htaccess на диске он был бы открыт снаружи.
+  if (o.docs && upload.some((it) => /^\.claude\//i.test(it.path)) && !onDisk('.claude/.htaccess')) {
+    console.error('ssh-deploy: нет .claude/.htaccess - .claude/CLAUDE.md был бы открыт снаружи; создайте его (/kit:project-init) - на сервер ничего не ушло');
+    return 2;
   }
   const bad = [...upload, ...del].filter((it) => !safePath(it.path));
   if (bad.length) {
