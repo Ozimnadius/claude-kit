@@ -562,6 +562,9 @@ test('скиллы Битрикса: project-init ставит их bitrix-skill
     '`/.claude/skills/`', 'без `bitrix24-*`', '«Ставить скиллы Битрикса?»']) {
     assert.ok(init.includes(s), 'project-init: ' + s);
   }
+  // Число скиллов не пишем: источники обновляются раз в месяц, bitrix-skills.js ставит всё, что в них есть (этап 57).
+  assert.doesNotMatch(init, /\d+ скиллов/, 'project-init: число скиллов');
+  assert.doesNotMatch(fs.readFileSync(path.join(PLUGIN, '..', '..', 'README.md'), 'utf8'), /\d+ скиллов/, 'README: число скиллов');
   const tpl = read('templates', 'CLAUDE.md');
   assert.match(tpl, /Код на Битриксе — по скиллам в `\.claude\/skills\/`: начинай с `bitrix-framework`/);
   assert.match(tpl, /нет `\.claude\/skills\/bitrix-framework\/` \(например, после `git clone` на другом компьютере\) — поставь их через `\/kit:project-init`\. \| \(режим «общий» — строки нет\)\}\}/);
