@@ -224,6 +224,8 @@ test('project-init: только командой, все шаги и шабло
     'git remote -v', '### 4.1а Удалённый репозиторий', 'git remote add origin <адрес>', 'Удалённый репозиторий: origin',
     'закрытым и **пустым**', 'с логином, паролем или токеном', 'Git Credential Manager', 'git remote set-url origin <адрес>',
     'git ls-remote --heads origin', 'он создан не пустым',
+    'gh api user --jq .login', 'gh repo create <владелец>/<имя> --private', '«Создать закрытый на GitHub»', '«Свой адрес»',
+    'gh auth login', '«Подключить существующий»', 'https://github.com/<владелец>/<имя>.git',
     'Журнал уже есть в любой раскладке', 'не переносить вовсе', 'документы на все этапы (спек, замечания) — `постоянный`', '`archive/…` — `готово, этап N (ГГГГ-ММ-ДД)`',
     '--dirs docs', '**до** переноса', 'Таблица «файл → куда»', 'записями `.claude`, `.kit`', 'show --stat -M HEAD', '`/kit:step-done` (п. 4.8)',
     'ssh-probe.js', 'reference/ssh.md', 'SSH прод', 'SSH дев', 'PHP на сервере', 'Host key verification failed', '«SSH нет»',
