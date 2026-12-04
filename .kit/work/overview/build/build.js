@@ -113,13 +113,13 @@ html{scroll-behavior:smooth}
 
 const toc = [
   ['karta', 'Карта'], ['cikl', 'Цикл работы'], ['chat-etapa', 'Чат этапа'], ['huki', 'Хуки'], ['step-done', '/kit:step-done'], ['zhurnal', 'Журнал и планы'],
-  ['server', '/kit:server'], ['sync', '/kit:sync'], ['visual', '/kit:visual'], ['report', '/kit:report'], ['udalennyj', 'Удалённый репозиторий'], ['project-init', '/kit:project-init'], ['matt', '/kit:matt'],
+  ['server', '/kit:server'], ['sync', '/kit:sync'], ['db', '/kit:db'], ['visual', '/kit:visual'], ['report', '/kit:report'], ['udalennyj', 'Удалённый репозиторий'], ['project-init', '/kit:project-init'], ['matt', '/kit:matt'],
   ['parametry', 'Параметры'], ['grabli', 'Грабли и защита'], ['vypusk', 'Выпуск и обновление'],
 ];
 
 const lede = 'Плагин Claude Code, который ведёт проект по шагам: журнал с решениями и проверками, один коммит на проверенный шаг, выкладка, работа на сервере, снимки «до/после» и отчёт заказчику. Внутри — общий каркас для любых проектов и модуль для сайтов на 1С-Битрикс.';
 const gate = '<b>Главное условие.</b> Плагин включается только в kit-проекте — там, где в <code>.claude/CLAUDE.md</code> есть раздел «Параметры для агентов» или лежит журнал <code>.kit/progress.md</code>. В остальных папках хуки молчат. Проект старого формата (журнал в <code>.claude/docs</code> или <code>docs/</code>, одним файлом, старые значения параметров) хук находит при старте и предлагает <code>/kit:project-init</code> - переезд на формат kit 4.0. Ошибка внутри хука сессию не ломает: любой сбой — тихий выход с кодом 0.';
-const footer = 'Собрано по исходникам <code>plugins/kit</code> версии 4.0.0 (скиллы, хуки и скрипты), 3 декабря 2026. Пересборка страницы, схем и Markdown: <code>node .kit/work/overview/build/build.js</code> из корня репозитория.';
+const footer = 'Собрано по исходникам <code>plugins/kit</code> версии 4.2.0 (скиллы, хуки и скрипты), 4 декабря 2026. Пересборка страницы, схем и Markdown: <code>node .kit/work/overview/build/build.js</code> из корня репозитория.';
 
 // Основной текст. fig(ключ, подпись) — схема: на странице — встроенный SVG, в Markdown — картинка из img/.
 const main = (fig) => `
@@ -220,7 +220,7 @@ const main = (fig) => `
       <tr><td>«Система Мэтта: да», но плагина на проекте нет (с 3.3.0)</td><td>правила superpowers остаются, добавляется напоминание Claude и пользователю: запустить <code>/kit:project-init</code> (включение плагинов на проект лежит в <code>.claude/settings.json</code>, а он не в git)</td></tr>
     </tbody>
   </table></div>
-  <p>Второй скрипт SessionStart, <code>phpstorm-exclude.js</code>, дописывает в <code>.idea/deployment.xml</code> исключения <code>.idea</code>, <code>.git</code>, <code>.claude</code>, <code>.kit</code> (с 4.0.0), простые пути из «Не выкладывать» и служебные папки superpowers (<code>.superpowers</code>, <code>.worktrees</code>, <code>docs/superpowers</code>, с 2.8.0) — каждому серверу, сопоставленному с корнем проекта. Он только добавляет и ничего не удаляет; из worktree работает с основной папкой проекта. Исключение — параметр «Документы на сервере: да» (с 2.6.0): тогда хук убирает исключения <code>.claude</code> и <code>.kit</code> целиком и исключает поимённо всё в <code>.claude</code>, кроме <code>CLAUDE.md</code> и <code>.htaccess</code>, и служебное <code>.kit</code> (<code>scripts</code>, <code>visual</code>, <code>inbox.jsonl</code>, <code>prod.json</code>); нет <code>.claude/.htaccess</code> или <code>.kit/.htaccess</code> - создаёт. Документы уезжают на сервер автозаливкой, обе папки закрыты из веба. В режиме «Claude по SSH» (с 2.18.0) хук держит <code>.claude</code> и <code>.kit</code> исключёнными: документы туда же заливает <code>/kit:step-done</code> скриптом <code>ssh-deploy.js --docs</code> (оба <code>.htaccess</code> - первыми; после переезда на 4.0 он же удаляет на сервере старые копии <code>.claude/docs</code>).</p>
+  <p>Второй скрипт SessionStart, <code>phpstorm-exclude.js</code>, дописывает в <code>.idea/deployment.xml</code> исключения <code>.idea</code>, <code>.git</code>, <code>.claude</code>, <code>.kit</code> (с 4.0.0), простые пути из «Не выкладывать» и служебные папки superpowers (<code>.superpowers</code>, <code>.worktrees</code>, <code>docs/superpowers</code>, с 2.8.0) — каждому серверу, сопоставленному с корнем проекта. Он только добавляет и ничего не удаляет; из worktree работает с основной папкой проекта. Исключение — параметр «Документы на сервере: да» (с 2.6.0): тогда хук убирает исключения <code>.claude</code> и <code>.kit</code> целиком и исключает поимённо всё в <code>.claude</code>, кроме <code>CLAUDE.md</code> и <code>.htaccess</code>, и служебное <code>.kit</code> (<code>scripts</code>, <code>visual</code>, <code>inbox.jsonl</code>, <code>prod.json</code>, <code>db</code>); нет <code>.claude/.htaccess</code> или <code>.kit/.htaccess</code> - создаёт. Документы уезжают на сервер автозаливкой, обе папки закрыты из веба. В режиме «Claude по SSH» (с 2.18.0) хук держит <code>.claude</code> и <code>.kit</code> исключёнными: документы туда же заливает <code>/kit:step-done</code> скриптом <code>ssh-deploy.js --docs</code> (оба <code>.htaccess</code> - первыми; после переезда на 4.0 он же удаляет на сервере старые копии <code>.claude/docs</code>).</p>
   <p>Третий скрипт SessionStart, <code>remote-check.js</code> (с 2.5.0), работает, только если задан параметр «Удалённый репозиторий». Он делает <code>git fetch</code> не дольше 8 секунд и без окон входа и сравнивает ветку с удалённой: новые коммиты там — Claude до любой правки выполняет <code>git pull --ff-only</code>; неотправленные здесь — отправляет; разошлись — останавливается и спрашивает. Нет сети или входа — строка «не удалось проверить», работа идёт дальше.</p>
   <h3>Страж команд и php -l</h3>
   <ul>
@@ -276,6 +276,7 @@ const main = (fig) => `
   work/                текущие планы и спеки, archive/ — готовое
   deploy-prod.md       план выкладки
   scripts/             проектные скрипты /kit:server, visual/pages.json
+  db/                  снимок базы /kit:db (с 4.2.0) - в git, на сервер не уезжает
   .htaccess            Require all denied
   visual/  inbox.jsonl  prod.json   снимки, входящие, отметка /kit:sync - только локально
 .claude/               CLAUDE.md (правила и параметры), .htaccess, settings*.json, skills/, worktrees/</pre>
@@ -388,6 +389,35 @@ const main = (fig) => `
       <tr><td>2</td><td>синхронизировать не с чем, параметр неверный или на сервере нет папки сайта</td></tr>
       <tr><td>3</td><td>нет подключения, обрыв, вышло время, на сервере нет нужной команды или ответ сервера не разобран — «Повторить» / «Отложить»</td></tr>
       <tr><td>4</td><td>аргументы, git или отметка не записана</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="db">
+  <h2>Снимок базы <span class="cmd">/kit:db</span></h2>
+  <p>С 4.2.0. Код сайта и журнал лежат в git, а то, что живёт в базе Битрикса (инфоблоки и свойства, HL-блоки, пользовательские поля, настройки модулей, почтовые шаблоны, агенты), раньше нигде не учитывалось. Снимок кладёт структуру и настройки базы текстом в <code>.kit/db/</code> - один JSON на сущность, ключи по алфавиту, - и изменение базы видно в истории как обычная разница файлов: что поменяли мы на шаге и что клиент в админке. Только «Режим: bitrix» и SSH сервера окружения, на сервере только чтение.</p>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Как работает.</b> <code>db-snapshot.js</code> запускает <code>skills/server/scripts/db-snapshot.php</code> через <code>remote-php.js</code> одним подключением. PHP читает таблицы ядра (D7-подключение, ошибка SQL - исключение) и API инфоблоков и печатает один JSON между метками <code>KIT-DB-JSON-BEGIN</code> и <code>KIT-DB-JSON-END</code> - только ASCII, поэтому сайт в windows-1251 вывод не портит. Node отсеивает шум, маскирует секреты, раскладывает по файлам и сравнивает с прежним снимком: изменённое заменяет, исчезнувшее удаляет. Раздел, упавший на сервере, - в <code>errors</code>, его файлы остаются прежними.</li>
+        <li><b>Что входит.</b> Сайты и шаблоны, типы инфоблоков, инфоблоки (поля, права групп, свойства, значения списков), HL-блоки, пользовательские поля, настройки модулей, почтовые события и шаблоны, агенты, группы; при <code>sale</code> и <code>catalog</code> - справочники магазина. Не входит: элементы, разделы, пользователи, заказы, счётчики, время.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><b>Шум и секреты.</b> Поля времени и счётчики удаляются на любой глубине; настройки с <code>~</code> и из списка <code>NOISY_OPTIONS</code> (проверка обновлений, бэкап по расписанию, Marketplace…) не входят - повтор без изменений на сайте даёт пустую разницу. Значение настройки с именем как у секрета (<code>pass</code>, <code>token</code>, <code>key</code>…) или с находкой <code>secret-scan.js</code> - <code>***</code>; коммит снимка проходит обычный secret-scan.</li>
+        <li><b>Когда снимается.</b> <code>/kit:db</code> по просьбе: первый запуск создаёт <code>.kit/db/</code> и этим включает снимок. <code>/kit:step-done</code> - если шаг менял базу: снимок без <code>--commit</code> идёт в коммит шага (подготовка печатает «база: снимок включён», порядок - справка <code>step-done/reference/db.md</code>). <code>/kit:sync</code> - после синхронизации, отдельным коммитом «БД прода: снимок - …» (не заголовок синхронизации). <code>.kit/db</code> на сервер не уезжает (<code>KIT_LOCAL</code>).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Код</th><th>Что</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>снято (изменений может не быть)</td></tr>
+      <tr><td>1</td><td>PHP на сервере завершился с ошибкой</td></tr>
+      <tr><td>2</td><td>не «Режим: bitrix», SSH не задан или коммит снимка не сделан</td></tr>
+      <tr><td>3</td><td>нет подключения, обрыв, вышло время</td></tr>
+      <tr><td>4</td><td>аргументы, PHP вернул не снимок, ошибка записи</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -575,14 +605,14 @@ const head = `<title>Устройство плагина kit</title>
 
 const body = `<div class="page">
 <header class="hero">
-  <div class="eyebrow">claude-kit · плагин kit 4.0.0</div>
+  <div class="eyebrow">claude-kit · плагин kit 4.2.0</div>
   <h1>Как устроен kit</h1>
   <p class="lede">${lede}</p>
   <dl class="inv">
-    <div><dt>7</dt><dd>команд /kit:</dd></div>
+    <div><dt>8</dt><dd>команд /kit:</dd></div>
     <div><dt>5</dt><dd>хуков</dd></div>
-    <div><dt>24</dt><dd>node-скрипта</dd></div>
-    <div><dt>3</dt><dd>PHP-скрипта для сервера</dd></div>
+    <div><dt>25</dt><dd>node-скриптов</dd></div>
+    <div><dt>4</dt><dd>PHP-скрипта для сервера</dd></div>
   </dl>
   <ul class="legend" aria-label="Условные обозначения на схемах">
     <li><span class="sw hook"></span>хук — срабатывает сам</li>
