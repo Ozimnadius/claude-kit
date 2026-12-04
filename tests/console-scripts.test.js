@@ -57,7 +57,7 @@ function backups(dir) {
 
 for (const v of ['7.2', '7.4', '8.3']) {
   test(`скрипты консоли: без <?php и use, php -l на PHP ${v}`, { skip: !hasPhp(v) }, () => {
-    for (const name of ['inventory.php', 'delete-list.php', 'check-files.php']) {
+    for (const name of ['inventory.php', 'delete-list.php', 'check-files.php', 'db-snapshot.php']) {
       const src = read(name);
       assert.doesNotMatch(src, /<\?php/, name);
       assert.doesNotMatch(src, /^\s*use\s+[\\A-Za-z]/m, name);
