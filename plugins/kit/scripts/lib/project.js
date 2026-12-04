@@ -68,10 +68,10 @@ function serverEnv(params) {
 }
 
 // «Документы на сервере: да» (с 4.0.0): из .claude на сервер уезжают только эти имена, из папки kit - всё, кроме KIT_LOCAL
-// (проектные скрипты /kit:server, снимки visual, входящие ответы, отметка /kit:sync - только локально). Так и для
+// (проектные скрипты /kit:server, снимки visual, входящие ответы, отметка /kit:sync, снимок базы /kit:db - только локально). Так и для
 // автозаливки PhpStorm (phpstorm-exclude.js), и для ssh-deploy.js --docs.
 const CLAUDE_KEEP = ['CLAUDE.md', '.htaccess'];
-const KIT_LOCAL = ['scripts', 'visual', 'inbox.jsonl', 'prod.json'];
+const KIT_LOCAL = ['scripts', 'visual', 'inbox.jsonl', 'prod.json', 'db'];
 
 function docsOnServer(params) {
   return /^да$/i.test(String(params.get('Документы на сервере', '')).trim());

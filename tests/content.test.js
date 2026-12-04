@@ -88,7 +88,7 @@ test('step-done: ядро — kit-step.js → блоки → kit-journal.js → 
   assert.ok(fm.description.length > 40 && fm.description.includes('Claude по SSH'));
   assert.notEqual(fm['disable-model-invocation'], 'true', 'Claude вызывает сам');
   for (const s of ['scripts/kit-step.js"', "scripts/kit-journal.js\" <<'KIT_BLOCKS'", 'scripts/kit-commit.js" --inbox', "<<'KIT_MSG'", 'Co-Authored-By', '**Bash**',
-    'reference/ssh.md', 'reference/stage-close.md', 'reference/push.md', '/kit:project-init', 'Код 3', 'Код 4', '<CHECK дословно>',
+    'reference/<имя>.md', 'reference/stage-close.md', 'reference/push.md', '/kit:project-init', 'Код 3', 'Код 4', '<CHECK дословно>',
     '«Коммитить»', '«Есть вопросы — оставлю комментарии»', '«Не коммитить пока»', 'mcp__ccd_view__show_pane', '`uncommitted`', 'mcp__ccd_view__get_layout',
     'mcp__ccd_view__close_pane', 'Ctrl+Enter', '«Заменяет №N»', '«Решения агента на этом шаге (можно возразить)»', 'Правило: <что изменилось>',
     'описание выбранного варианта', '/kit:visual', '.kit/scripts/visual/pages.json', 'git -c core.quotepath=false']) {
@@ -499,7 +499,7 @@ test('навык sync: prod-sync.js с timeout 300000, коды 0–4, флаг�
   for (const f of ['--check', '--ftp-done', '--abort', '--watchers-ok', '--big-ok', '--dirty-ok', '--delete-ok', '--keep-deleted', '--new-ok', '--new-skip']) {
     assert.ok(known.has(f), 'FLAGS: ' + f);
   }
-  for (const flag of body.replace('git diff --stat', '').match(/--[a-z]+(?:-[a-z]+)*/g)) assert.ok(known.has(flag), 'флаг вне списка prod-sync.js: ' + flag);
+  for (const flag of body.replace('git diff --stat', '').replace(/db-snapshot\.js" --commit/g, '').match(/--[a-z]+(?:-[a-z]+)*/g)) assert.ok(known.has(flag), 'флаг вне списка prod-sync.js: ' + flag);
   for (const c of ['0', '1', '2', '3', '4']) assert.match(body, new RegExp('^\\| ' + c + ' \\|', 'm'), 'код ' + c);
   assert.ok(body.includes('/kit:project-init') && body.includes('/kit:step-done'), 'ссылки на соседние команды');
   assert.ok(Buffer.byteLength(body) <= 12288, 'навык короткий (до 12 КБ)');
@@ -731,4 +731,19 @@ test('README (47.8ж): раздел Мэтта — по коду: окружен
   for (const s of [readme, matt]) {
     assert.ok(s.includes('`lessons/*.html`') && !s.includes('`lessons/`'), 'README: lessons/*.html');
   }
+});
+
+test('снимок базы (4.2.0): /kit:db, снимок в step-done и sync, db-snapshot.php в библиотеке /kit:server', () => {
+  const skill = (name) => fs.readFileSync(path.join(PLUGIN, 'skills', name, 'SKILL.md'), 'utf8');
+  const { fm, body } = frontmatter(path.join(PLUGIN, 'skills', 'db', 'SKILL.md'));
+  assert.equal(fm.name, 'db');
+  assert.match(fm.description, /1С-Битрикс/);
+  assert.match(fm.description, /\/kit:db/);
+  for (const s of ['db-snapshot.js" --commit', '300000', 'только по SSH', 'kit-commit.js']) assert.ok(body.includes(s), 'db: ' + s);
+  const done = fs.readFileSync(path.join(PLUGIN, 'skills', 'step-done', 'reference', 'db.md'), 'utf8');
+  for (const s of ['db-snapshot.js"', 'Шаг менял базу', 'база: снимок включён', 'без `--commit`', '300000', 'NOTES']) assert.ok(done.includes(s), 'step-done/reference/db.md: ' + s);
+  assert.ok(skill('step-done').includes('reference/<имя>.md'), 'ядро step-done: ссылка на справки из «Режим»');
+  const sync = skill('sync');
+  for (const s of ['db-snapshot.js" --commit', 'снимок базы - только по SSH', '.kit/db/']) assert.ok(sync.includes(s), 'sync: ' + s);
+  assert.match(skill('server'), /`db-snapshot\.php` — .*только по SSH/);
 });

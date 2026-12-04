@@ -110,7 +110,7 @@ test('--hook в git worktree (.claude/worktrees/<имя>) — исключени
   assert.equal(mainRoot('C:\\p\\site'), 'C:\\p\\site');
 });
 
-// «Документы на сервере: да» (zeta): на сервер уезжают .kit (без scripts, visual, inbox.jsonl, prod.json),
+// «Документы на сервере: да» (zeta): на сервер уезжают .kit (без scripts, visual, inbox.jsonl, prod.json, db),
 // .claude/CLAUDE.md и .claude/.htaccess (с 4.0.0).
 const DENY = fs.readFileSync(path.join(PLUGIN, 'skills', 'project-init', 'templates', 'htaccess-deny'), 'utf8');
 const OWN_DENY = 'Require all denied\n';
@@ -126,10 +126,10 @@ const docsProject = (extra = {}) => ({
 });
 // .claude/settings.json — заранее с 47.8б: его пишет установка плагина на проект посреди /kit:project-init.
 // Служебное .kit (KIT_LOCAL) исключается всегда, даже если файлов ещё нет.
-const OPENED = ['.claude/agents', '.claude/settings.local.json', '.claude/worktrees', '.claude/settings.json', '.claude/skills', '.kit/scripts', '.kit/visual', '.kit/inbox.jsonl', '.kit/prod.json'];
+const OPENED = ['.claude/agents', '.claude/settings.local.json', '.claude/worktrees', '.claude/settings.json', '.claude/skills', '.kit/scripts', '.kit/visual', '.kit/inbox.jsonl', '.kit/prod.json', '.kit/db'];
 // gamma, где исключены и .claude, и .kit.
 const GAMMA_KIT = GAMMA.replace('$PROJECT_DIR$/.claude" />\n', '$PROJECT_DIR$/.claude" />\n            <excludedPath local="true" path="$PROJECT_DIR$/.kit" />\n');
-const OPEN_NOTE = 'На сервер уезжают .kit (без scripts, visual, inbox.jsonl, prod.json), .claude/CLAUDE.md и .claude/.htaccess (параметр «Документы на сервере: да») - '
+const OPEN_NOTE = 'На сервер уезжают .kit (без scripts, visual, inbox.jsonl, prod.json, db), .claude/CLAUDE.md и .claude/.htaccess (параметр «Документы на сервере: да») - '
   + 'после заливки проверьте снаружи, что /.kit/ и /.claude/ закрыты (check-closed).';
 
 test('--hook, «Документы на сервере: да»: .claude и .kit убраны, исключены прочее в .claude, служебное .kit, worktrees и скиллы; повтор - тишина', () => {

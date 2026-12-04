@@ -33,7 +33,7 @@ const KIT_EARLY = KIT_LOCAL.map((n) => `${KIT_DIR}/${n}`);
 // появляются посреди сессии. specs и .specify не исключаем — так может называться папка сайта.
 const TOOLS = ['.superpowers', '.worktrees', 'docs/superpowers'];
 const DENY = path.join(__dirname, '..', 'skills', 'project-init', 'templates', 'htaccess-deny');
-const OPEN_NOTE = 'На сервер уезжают .kit (без scripts, visual, inbox.jsonl, prod.json), .claude/CLAUDE.md и .claude/.htaccess (параметр «Документы на сервере: да») - '
+const OPEN_NOTE = 'На сервер уезжают .kit (без scripts, visual, inbox.jsonl, prod.json, db), .claude/CLAUDE.md и .claude/.htaccess (параметр «Документы на сервере: да») - '
   + 'после заливки проверьте снаружи, что /.kit/ и /.claude/ закрыты (check-closed).';
 
 // Документы открыты для PhpStorm: «Документы на сервере: да» и не «Claude по SSH» — в этом режиме PhpStorm не заливает,

@@ -275,14 +275,14 @@ test('нет папки сайта на сервере — код 1, ничег�
   assert.match(r.stderr, /нет папки сайта/);
 });
 
-test('isDocOnServer: документы .kit без scripts, visual, inbox.jsonl, prod.json; из .claude - CLAUDE.md и .htaccess; регистр не важен; прочее - нет (этап 35, с 4.0.0 - .kit)', () => {
+test('isDocOnServer: документы .kit без scripts, visual, inbox.jsonl, prod.json, db; из .claude - CLAUDE.md и .htaccess; регистр не важен; прочее - нет (этап 35, с 4.0.0 - .kit)', () => {
   const info = { visualRel: '.kit/visual' };
   for (const p of ['.kit/work/a.md', '.kit/progress.md', '.claude/CLAUDE.md', '.claude/.htaccess', '.kit/.htaccess',
     '.claude/claude.md', '.Kit/Work/a.md', '.kit\\archive\\b.md', '.kit/journal/decisions.md', '.kit/deploy-prod.md']) {
     assert.ok(isDocOnServer(p, info), p);
   }
   for (const p of ['.kit/scripts/01-x.php', '.kit/scripts/visual/pages.json', '.KIT/Scripts/01-x.php', '.kit/visual/a.png', '.kit/inbox.jsonl', '.kit/prod.json',
-    '.claude/docs/a.md', '.claude/settings.json', '.claude/skills/x/SKILL.md', '.claude/scripts/a.php', '.claude/kit-inbox.jsonl',
+    '.kit/db/sites.json', '.kit/db/iblock/catalog/clothes.json', '.claude/docs/a.md', '.claude/settings.json', '.claude/skills/x/SKILL.md', '.claude/scripts/a.php', '.claude/kit-inbox.jsonl',
     '.kit', '.kitx/a.md', 'local/.kit/a.md', 'docs/progress.md', 'a.php']) {
     assert.ok(!isDocOnServer(p, info), p);
   }

@@ -10,7 +10,7 @@
 //                                                                                 документы на сервер («Документы на сервере: да»):
 //                                                                                 .claude/.htaccess и .kit/.htaccess (первыми),
 //                                                                                 .claude/CLAUDE.md, .kit без scripts, visual,
-//                                                                                 inbox.jsonl, prod.json - изменённые с
+//                                                                                 inbox.jsonl, prod.json, db - изменённые с
 //                                                                                 последнего коммита (HEAD; --base - с этого
 //                                                                                 коммита, переезд); удаляются и старые копии
 //                                                                                 .claude/docs (переезд на kit 4.0), .htaccess -

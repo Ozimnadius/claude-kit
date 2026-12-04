@@ -4,9 +4,11 @@
 // Печатает: файлы шага — готовые аргументы для kit-commit.js (в кавычках, при переименовании оба пути; длинный список —
 // свёрнутым в папки) и пути, которые
 // скрипт коммита не пропустит; входящие ответы — готовыми строками DECISIONS и NOTES; режим — выкладка (при «Claude по SSH»
-// итог сухого прогона ssh-deploy.js), «Документы на сервере», удалённый репозиторий; напоминание о закрытии этапа.
+// итог сухого прогона ssh-deploy.js), «Документы на сервере», удалённый репозиторий, снимок базы (есть .kit/db, с 4.2.0);
+// напоминание о закрытии этапа.
 // Коды: 0 — готово; 2 — не kit-проект, нет журнала, старый формат или при «Claude по SSH» не прошёл сухой прогон
 // (SSH не задан — заливать некуда); 4 — неверные аргументы.
+const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { resolveProjectDir, kitInfo, docsOnServer } = require('./lib/project');
@@ -165,6 +167,8 @@ function main(argv) {
   out.push('', 'Режим:', ...deploy.lines,
     'документы на сервере: ' + (!docsOnServer(info.params) ? 'нет' : isSsh(info) ? 'да — перед коммитом заливка --docs, прочитай reference/ssh.md' : 'да'),
     remoteLine(info, cwd));
+  // Снимок базы включён первым /kit:db (папка .kit/db): шаг, который менял базу, снимает её до журнала (step-done, reference/db.md).
+  if (fs.existsSync(path.join(cwd, info.kitRel, 'db'))) out.push('база: снимок включён - шаг менял базу Битрикса? прочитай reference/db.md');
   out.push('', 'Шаг закрывает этап (NEXT другого этапа или —) — прочитай reference/stage-close.md.');
   console.log(out.join('\n'));
   return 0;

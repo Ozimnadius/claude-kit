@@ -150,3 +150,14 @@ test('git status без замка индекса (--no-optional-locks): у фа
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.ok(fs.readFileSync(index).equals(before), 'индекс переписан');
 });
+
+test('снимок базы (4.2.0): есть .kit/db - строка «база: снимок включён» в «Режим»; нет папки - строки нет', () => {
+  const dir = repo({ 'Режим': 'bitrix' });
+  const before = step(dir, ['54.4']);
+  assert.equal(before.code, 0, before.stdout + before.stderr);
+  assert.doesNotMatch(before.stdout, /база: снимок включён/);
+  writeFiles(dir, { '.kit/db/sites.json': '[]\n' });
+  const r = step(dir, ['54.4']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(block(r.stdout, 'Режим:'), /^база: снимок включён - шаг менял базу Битрикса\? прочитай reference\/db\.md$/m);
+});
