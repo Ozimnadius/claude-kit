@@ -34,11 +34,24 @@ const DETAIL_MAX = 40;
 
 // Поля, которые меняются сами (время, счётчики, служебное) - удаляются на любой глубине.
 const NOISE_KEYS = new Set(['TIMESTAMP_X', 'LAST_EXEC', 'NEXT_EXEC', 'DATE_CHECK', 'RUNNING', 'RETRY_COUNT', 'ELEMENT_CNT', 'TMP_ID']);
-// Настройки модулей «модуль:имя», которые меняются сами (кроме имён с «~») - пополняется по контрольным прогонам.
-const NOISY_OPTIONS = new Set([]);
-// Имя настройки похоже на секрет - значение «***»; плюс явный список «модуль:имя».
-const SECRET_NAME_RE = /pass|secret|token|key|api|private|salt|hash|sign|cert|auth/i;
-const SECRET_OPTIONS = new Set(['main:server_uniq_id']);
+// Настройки модулей «модуль:имя», которые меняются сами (кроме имён с «~») - пополняется по контрольным прогонам; без учёта
+// регистра, «*:имя» - в любом модуле. 54.3: проверка и установка обновлений, бэкап по расписанию, Marketplace, смайлы,
+// актуализация модуля безопасности, пакет статистики решений Аспро.
+const NOISY_OPTIONS = new Set([
+  'main:update_system_check', 'main:update_system_check_time', 'main:update_system_update', 'main:update_system_update_time',
+  'main:last_backup_start_time', 'main:last_backup_end_time', 'main:last_files_count',
+  'main:mp_modules_date', 'main:last_mp_modules_result', 'main:smile_last_update',
+  'main_sec:sec_actualize_vendor_notifications', 'main_sec:wwall_actualize_rules',
+  '*:gs_last_packet',
+]);
+const noisyOption = (module, name) => {
+  const n = String(name).toLowerCase();
+  return NOISY_OPTIONS.has(String(module).toLowerCase() + ':' + n) || NOISY_OPTIONS.has('*:' + n);
+};
+// Имя настройки похоже на секрет - значение «***»; плюс явный список «модуль:имя». С 54.3 (живой прогон): окончания
+// «_sk», «_sid» (security: redirect_sid - секрет подписи редиректов, ключ решения GS_SK) и main: crc_code (данные лицензии).
+const SECRET_NAME_RE = /pass|secret|token|key|api|private|salt|hash|sign|cert|auth|_sk$|_sid$/i;
+const SECRET_OPTIONS = new Set(['main:server_uniq_id', 'main:crc_code']);
 const MASK = '***';
 // Раздел из errors → префикс его файлов (не удаляются как исчезнувшие). Неизвестный раздел - '' (не удаляется ничего).
 const SECTION_PREFIX = {
@@ -178,7 +191,7 @@ function layout(snap, { extra = [] } = {}) {
   for (const o of snap.options || []) {
     const module = String(o.MODULE_ID);
     const name = String(o.NAME);
-    if (name.startsWith('~') || NOISY_OPTIONS.has(module + ':' + name)) continue;
+    if (name.startsWith('~') || noisyOption(module, name)) continue;
     const site = o.SITE_ID === undefined || o.SITE_ID === null ? '' : String(o.SITE_ID);
     const m = (modules[module] = modules[module] || {});
     (m[site] = m[site] || {})[name] = optionValue(module, name, o.VALUE, extra);

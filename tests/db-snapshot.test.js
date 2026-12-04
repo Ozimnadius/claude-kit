@@ -222,3 +222,18 @@ test('db-snapshot: diffFiles - пути под keep не удаляются', ()
   assert.deepEqual(diffFiles(old, neu, ['sale/']), { added: ['c.json'], changed: ['b.json'], removed: [] });
   assert.deepEqual(diffFiles(old, neu, []).removed, ['sale/x.json']);
 });
+
+test('db-snapshot: маскировка по живому прогону - redirect_sid модуля security', () => {
+  const { files } = layout(snap({ options: [{ MODULE_ID: 'security', SITE_ID: '', NAME: 'redirect_sid', VALUE: 'ot3mzgabcdef0123' }] }));
+  assert.deepEqual(JSON.parse(files.get('options/security.json')), { '': { redirect_sid: '***' } });
+});
+
+test('db-snapshot: шумные настройки по живому прогону - без учёта регистра и в любом модуле', () => {
+  const { files } = layout(snap({ options: [
+    { MODULE_ID: 'main_sec', SITE_ID: '', NAME: 'WWALL_ACTUALIZE_RULES', VALUE: '1796373310' },
+    { MODULE_ID: 'aspro.max', SITE_ID: 's1', NAME: 'GS_LAST_PACKET', VALUE: '{"time":1790064762}' },
+    { MODULE_ID: 'main', SITE_ID: '', NAME: 'site_name', VALUE: 'Магазин' },
+  ] }));
+  assert.ok(!files.has('options/main_sec.json') && !files.has('options/aspro.max.json'));
+  assert.ok(files.has('options/main.json'));
+});
