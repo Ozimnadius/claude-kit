@@ -2,16 +2,15 @@
 'use strict';
 // Хук SessionStart (startup|resume|clear|compact|fork): раздел «Сейчас» из журнала и правила процесса в контекст.
 // С 3.1.0 — JSON: контекст — в hookSpecificOutput.additionalContext, напоминание о версии kit — пользователю (systemMessage).
-// С 3.3.0 в проекте с «Система Мэтта: да» и плагином mattpocock-skills на проекте — правила Мэтта вместо правил superpowers;
-// плагина нет — правила superpowers и напоминание о /kit:project-init (в контекст и пользователю).
+// Вывод хука ограничен 10 000 символов (больше - платформа выносит его в файл с превью 2 000, правила туда не попадут):
+// худший случай держим не больше 9 000 - тест в tests/session-start.test.js.
 // Вне kit-проекта молчит. Любая ошибка — тихий выход 0.
 const fs = require('fs');
 const path = require('path');
-const { readStdinJson, resolveProjectDir, kitInfo, serverEnv } = require('./lib/project');
+const { readStdinJson, resolveProjectDir, kitInfo, serverEnv, projectRoot } = require('./lib/project');
 const { getSection } = require('./lib/md');
 const { readDeployment } = require('./lib/deployment');
 const { oldFormat, oldFormatText } = require('./lib/journal');
-const { isMattProject, mattPlugin, bigWorkActive, MATT_VERIFIED } = require('./lib/matt');
 
 const MAX_NOW = 4000;
 
@@ -45,26 +44,10 @@ const RULE_NO_PARAMS = '- В .claude/CLAUDE.md нет раздела «Пара�
 const SPEC_TEMPLATE = path.join(__dirname, '..', 'skills', 'project-init', 'templates', 'spec.md');
 const RULE_SP_ALWAYS = '- Superpowers при автозаливке: без отдельных веток и worktree (.worktrees, using-git-worktrees) — правки из них не дойдут до сервера.';
 const RULE_WORKTREE ='- Сессия работает в git worktree — правки здесь не попадут на сервер автозаливкой основной папки, пока их не сольют в основную ветку; не проверяй результат на сервере сразу после записи.';
-// Система Мэтта (с 3.3.0): пути к скрипту навыков и к справке трекера — абсолютные, с «/», как у SPEC_TEMPLATE.
-// Вывод хука ограничен 10 000 символов (больше — платформа выносит его в файл с превью 2 000, правила Мэтта туда не попадут):
-// худший случай проекта Мэтта держим не больше 9 000 — тест в tests/session-start.test.js.
-const MATT_SKILL_SCRIPT = path.join(__dirname, 'matt-skill.js').replace(/\\/g, '/');
-const MATT_TRACKER = path.join(__dirname, '..', 'skills', 'matt', 'reference', 'tracker.md').replace(/\\/g, '/');
-// При «PhpStorm Always» (с 47.8д; запреты — guard-bash.js checkGit, guard-matt.js): ветки и старые версии файлов уехали бы на сервер.
-// Копию вне проекта (git -C <копия>) guard-bash пропускает (47.8ж).
-const MATT_ALWAYS = '- При PhpStorm Always файлы с диска уезжают на сервер: без веток и worktree; рабочую копию старыми версиями не переписывай '
-  + '(git bisect, stash, переход на другой коммит или ветку, reset --hard, rebase) — бисекция и опыты в копии: git clone во временную папку, '
-  + 'команды — git -C <копия>.';
-// Сессия в worktree приложения в проекте Мэтта (47.8ж) — вместо RULE_WORKTREE: worktree здесь не используем при любой выкладке,
-// а уход в него guard-matt.js отклоняет только инструментами — сессию, открытую в worktree пользователем, останавливает эта строка.
-const MATT_WORKTREE = '- Сессия в worktree — в проекте Мэтта так не работаем: скажи пользователю открыть сессию в основной папке; '
-  + '/kit:step-done и коммиты здесь не делай.';
 // Правило оркестратора (с 4.0.0, Т-10 этапа 51): главный чат запускает чат этапа по справке stage-chat.md, чат этапа узнаёт себя
-// по метке в первой строке задания. Путь к справке - абсолютный, с «/», как у правил Мэтта; в проекте Мэтта строк нет.
+// по метке в первой строке задания. Путь к справке - абсолютный, с «/», как у SPEC_TEMPLATE.
 const STAGE_CHAT_MARK = 'Чат этапа kit:';
 const STAGE_CHAT = path.join(__dirname, '..', 'skills', 'step-done', 'reference', 'stage-chat.md').replace(/\\/g, '/');
-const MATT_REMIND = '- Система Мэтта: да, но плагин mattpocock-skills на этот проект не поставлен или выключен — запустите /kit:project-init (поставит его и выключит superpowers в проекте).';
-const MATT_REMIND_USER = '[kit] Система Мэтта: плагин mattpocock-skills на этот проект не поставлен или выключен — запустите /kit:project-init.';
 
 // Установленная версия kit — из манифеста плагина, рядом со скриптом.
 function installedVersion() {
@@ -112,9 +95,27 @@ function superpowersRule(docsRel) {
     + 'задача плана = шаг kit N.M; выбранный подход и отвергнутые — в DECISIONS; TDD — только где в проекте есть тесты.';
 }
 
-// Две строки правила оркестратора; вне kit-проекта и в проекте Мэтта (своя схема: общая сессия и исполнитель на тикет) - пусто.
+// Скиллы проекта (с 5.0.0, этап 56): решение о коде, записанное в план без сверки со скиллами (ручной require из init.php
+// вместо автозагрузки), исполнитель выполнил бы как есть - поймал только пользователь. Строка - если в .claude/skills
+// есть хотя бы одна папка с SKILL.md; ошибки чтения (нет папки, это файл, нет прав) - строки нет.
+function skillsRule(info) {
+  const root = path.join(info.dir, '.claude', 'skills');
+  let has = false;
+  try {
+    has = fs.readdirSync(root, { withFileTypes: true }).some((e) => e.isDirectory() && fs.existsSync(path.join(root, e.name, 'SKILL.md')));
+  } catch (e) {
+    return '';
+  }
+  if (!has) return '';
+  const bitrix = String(info.params.get('Режим', 'общий')).trim().toLowerCase() === 'bitrix';
+  return '- Скиллы проекта (.claude/skills): решения о коде в спеке и плане - где лежат файлы, как подключаются, события, '
+    + 'API ядра, кеш - сначала сверь со скиллами' + (bitrix ? ': bitrix-framework и профильный' : '')
+    + ', потом записывай; у решения - опора «(скилл: <имя>)», подходящего нет - «(скилл: нет)».';
+}
+
+// Две строки правила оркестратора; вне kit-проекта - пусто.
 function orchestratorRules(info) {
-  if (!info.isKit || isMattProject(info.params)) return [];
+  if (!info.isKit) return [];
   return [
     '- Главный чат - оркестратор (правило kit, глобальные правила его не отменяют): обсуди задачу, согласуй спеку и план этапа '
       + '(шаг N.1 закрываешь сам), затем запусти чат этапа - порядок и шаблон задания в ' + STAGE_CHAT + '; '
@@ -124,69 +125,9 @@ function orchestratorRules(info) {
   ];
 }
 
-// Правила проекта с «Система Мэтта: да» (вместо правил superpowers) → { on, lines, user }.
-// on — плагин mattpocock-skills на проекте и включён: lines — правила Мэтта (при «PhpStorm Always» — ещё запреты автозаливки,
-// при Always на прод — места файлов прототипа и прочих навыков); иначе lines — напоминание о /kit:project-init,
-// user — то же пользователю (systemMessage). Не проект Мэтта — всё пусто, installed_plugins.json не читается.
-function mattRules(info) {
-  const off = { on: false, lines: [], user: '' };
-  if (!info.isKit || !isMattProject(info.params)) return off;
-  let plugin;
-  try {
-    plugin = mattPlugin(info.dir);
-  } catch (e) {
-    // не смогли определить — как «не поставлен»
-    plugin = { installed: false, enabled: false, version: '' };
-  }
-  if (!plugin.installed || !plugin.enabled) return { on: false, lines: [MATT_REMIND], user: MATT_REMIND_USER };
-  const docs = info.docsRel;
-  // Автозаливка — как в buildContext; на прод — при «Окружение» не «дев» (пустое — прод, serverEnv).
-  const always = /^phpstorm always/i.test(String(info.params.get('Выкладка', '')).trim());
-  const onProd = always && serverEnv(info.params) !== 'дев';
-  const lines = [
-    '- Система Мэтта (проект Мэтта): навыки Мэтта — с префиксом mattpocock-skills:, superpowers в проекте выключен '
-      // Правила проекта, собранные до 47.8а, ведут крупную задачу через superpowers — здесь он выключен.
-      + '(строка «Крупная задача» в .claude/CLAUDE.md про него не действует). '
-      + 'Большая работа (больше одной-двух сессий) — по /kit:matt: общая сессия, исполнитель на тикет, приёмка через /kit:step-done; '
-      // Режим без пользователя — только по /kit:matt (вопрос о режиме разрешений; при Always на прод — нельзя, строка ниже).
-      // Без пользователя хук remote-check.js после сжатия пишет «отправь» — непросмотренные коммиты не отправляем.
-      + 'без пользователя (только по /kit:matt) — коммит без просмотра, без git push и --push до разбора, даже если хук пишет «отправь». '
-      // При мелкой задаче /kit:matt не грузится: номер шага вне тикета — здесь (номера без буквы заняты тикетами, 47.8ж).
-      + 'Мелкая задача — сделать и закрыть /kit:step-done; пока в «Сейчас» этап «(система Мэтта», шаг вне тикета — N.0а, N.0б… '
-      // Общие правила kit велят звать /kit:step-done самому — исполнителю тикета нельзя: журнал пишут две сессии сразу.
-      + 'Шаг закрывает только общая сессия: исполнитель тикета (задание «Тикет … Только этот тикет») /kit:step-done не вызывает и не коммитит.'
-      // При Always то же — в строке MATT_ALWAYS, с причиной.
-      + (always ? '' : ' Без веток и worktree.'),
-    // Навык «только по команде» инструментом Skill платформа не даёт и велит не повторять его другими средствами.
-    '- Навыки только по команде (wayfinder, to-spec, to-tickets, implement и др.) инструментом Skill не вызывай (платформа откажет) — '
-      + 'сразу читай файл: node "' + MATT_SKILL_SCRIPT + '" <имя>; отказ всё же пришёл — попроси пользователя ввести /mattpocock-skills:<имя>. '
-      + 'implement-spec не используется; трекер — локальные файлы по ' + MATT_TRACKER + ', /setup-matt-pocock-skills не предлагай; '
-      + 'вопросы грилинга — через AskUserQuestion; TDD (tdd, implement) — только где в проекте есть тесты.',
-    // Оговорка про варианты на страницах сайта — только где правки не уходят на прод сами; иначе — строка «сразу на проде» ниже.
-    '- Файлы системы Мэтта — в ' + docs + '/: карта, тикеты-решения и спек — work/<тема>/ (map.md, issues/NN-<slug>.md, spec.md), '
-      + 'тикеты реализации — work/<тема>-build/ (issues/NN-<slug>.md, README.md), глоссарий — GLOSSARY.md, ADR — adr/NNNN-<slug>.md, '
-      + 'исследования, to-questionnaire, teach и прочие документы навыков — work/, прототипы prototype — HTML в work/<тема>/'
-      + (onProd ? '' : ' (варианты на страницах сайта — только где правки не уходят на прод сами, после выбора — убрать)')
-      + '. В корень проекта (GLOSSARY*.md, CONTEXT*.md, docs/adr/, docs/agents/, .scratch/) не пиши.',
-  ];
-  if (always) lines.push(MATT_ALWAYS);
-  // Сохранение сразу на проде: prototype ставит варианты на страницы сайта и маршрут /prototype/; режим без пользователя
-  // здесь запрещён (/kit:matt п. 7) — непросмотренные правки ушли бы на прод.
-  if (onProd) {
-    lines.push('- Здесь правки сразу на проде: prototype — только HTML-файл в ' + docs + '/work/<тема>/, без вариантов на страницах сайта '
-      + 'и маршрута /prototype/. Без пользователя здесь не работай.');
-  }
-  // Версия плагина изменилась — правила kit проверены на другой; важно, пока идёт большая работа.
-  if (plugin.version !== MATT_VERIFIED && bigWorkActive(info.dir, docs)) {
-    lines.push('- Плагин Мэтта обновился: правила kit проверены на ' + MATT_VERIFIED + ', стоит ' + plugin.version
-      + ' — если навык ведёт себя не так, как в /kit:matt (пути, имена навыков, поля тикетов), сверь и скажи пользователю.');
-  }
-  return { on: true, lines, user: '' };
-}
-
 // Автозаливка PhpStorm включена — .idea основной папки (из git worktree — папка выше .claude/worktrees). Нет файла — нет.
 function phpStormAlways(dir) {
-  const root = String(dir || '').replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/i, '');
+  const root = projectRoot(dir);
   try {
     return readDeployment(fs.readFileSync(path.join(root, '.idea', 'deployment.xml'), 'utf8')).always;
   } catch (e) {
@@ -199,9 +140,7 @@ function inWorktree(dir) {
   return String(dir || '').replace(/\\/g, '/').toLowerCase().includes('/.claude/worktrees/');
 }
 
-// matt — уже посчитанные mattRules(info) (main считает один раз и для текста, и для напоминания пользователю);
-// cwd — папка сессии из входа хука (в worktree-сессии приложения CLAUDE_PROJECT_DIR — основная папка, worktree — только в cwd).
-function buildContext(info, matt = mattRules(info), cwd = '') {
+function buildContext(info) {
   if (!info.isKit) return '';
   const out = ['[kit] Проект ведётся по журналу ' + info.journalRel + '.'];
   if (info.hasJournal) {
@@ -228,10 +167,8 @@ function buildContext(info, matt = mattRules(info), cwd = '') {
   }
   // Проверка на сервере — только если у окружения есть адрес («Прод» при «Окружение: прод», «Дев» при «дев»).
   if (p.get(serverEnv(p) === 'дев' ? 'Дев' : 'Прод', '')) out.push(ssh ? RULE_CLAUDE_SSH : RULE_CLAUDE);
-  // После правил автозаливки и проверки на сервере — уточняет их для worktree. Проект Мэтта с плагином — при любой выкладке
-  // и по папке сессии тоже; остальные — как раньше (по папке проекта, при Always).
-  if (matt.on && (inWorktree(info.dir) || inWorktree(cwd))) out.push(MATT_WORKTREE);
-  else if (always && inWorktree(info.dir)) out.push(RULE_WORKTREE);
+  // После правил автозаливки и проверки на сервере — уточняет их для worktree.
+  if (always && inWorktree(info.dir)) out.push(RULE_WORKTREE);
   out.push(RULE_REVIEW);
   const signs = oldFormat(info);
   if (signs.length) out.push('- ' + oldFormatText(signs));
@@ -245,12 +182,11 @@ function buildContext(info, matt = mattRules(info), cwd = '') {
     out.push('- Журнал по частям: решения — ' + parts + 'decisions.md, баги — ' + parts + 'bugs.md, справочник и материалы заказчика — '
       + parts + 'reference.md, закрытые этапы — ' + parts + 'stages/; ищи и там.');
   }
-  // Проект Мэтта с плагином — правила Мэтта вместо правил superpowers; иначе superpowers, а при «да» без плагина — ещё и напоминание.
-  if (!matt.on) {
-    out.push(superpowersRule(info.docsRel));
-    if (always) out.push(RULE_SP_ALWAYS);
-  }
-  out.push(...matt.lines);
+  out.push(superpowersRule(info.docsRel));
+  if (always) out.push(RULE_SP_ALWAYS);
+  // Сверка со скиллами - в любом kit-проекте со скиллами.
+  const skills = skillsRule(info);
+  if (skills) out.push(skills);
   return out.join('\n') + '\n';
 }
 
@@ -258,16 +194,12 @@ function main() {
   try {
     const input = readStdinJson();
     const info = kitInfo(resolveProjectDir(input));
-    const matt = mattRules(info);
-    const text = buildContext(info, matt, input && typeof input.cwd === 'string' ? input.cwd : '');
+    const text = buildContext(info);
     if (text) {
       const o = { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } };
-      // Пользователю: напоминание о версии kit и напоминание о Мэтте — через перевод строки.
+      // Пользователю - напоминание о версии kit.
       const note = versionNote(info.params, installedVersion());
-      const notes = [];
-      if (note) notes.push('[kit] ' + note);
-      if (matt.user) notes.push(matt.user);
-      if (notes.length) o.systemMessage = notes.join('\n');
+      if (note) o.systemMessage = '[kit] ' + note;
       process.stdout.write(JSON.stringify(o) + '\n');
     }
   } catch (e) {
@@ -277,4 +209,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { buildContext, mattRules, orchestratorRules, STAGE_CHAT_MARK, inWorktree, docsRule, versionNote, cmpVersion };
+module.exports = { buildContext, orchestratorRules, STAGE_CHAT_MARK, inWorktree, docsRule, versionNote, cmpVersion };

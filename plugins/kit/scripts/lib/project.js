@@ -11,6 +11,11 @@ const KIT_DIR = '.kit';
 // переводит /kit:project-init.
 const JOURNAL_DEFAULTS = [KIT_DIR + '/progress.md'];
 
+// Основная папка проекта: из git worktree приложения (<проект>/.claude/worktrees/<имя>) - папка выше .claude/worktrees.
+function projectRoot(dir) {
+  return String(dir || '').replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/i, '');
+}
+
 function readStdinJson() {
   try {
     const raw = fs.readFileSync(0, 'utf8');
@@ -94,4 +99,4 @@ function isDocOnServer(rel, info) {
 const KIT_LIMIT_HINT = 'Если это ограничение kit мешает задаче и штатного пути нет — не обходи его молча: опиши проблему пользователю '
   + 'и дай готовый промт для отдельной сессии в репозитории claude-kit.';
 
-module.exports = { KIT_DIR, JOURNAL_DEFAULTS, readStdinJson, resolveProjectDir, kitInfo, serverEnv, CLAUDE_KEEP, KIT_LOCAL, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };
+module.exports = { KIT_DIR, JOURNAL_DEFAULTS, projectRoot, readStdinJson, resolveProjectDir, kitInfo, serverEnv, CLAUDE_KEEP, KIT_LOCAL, docsOnServer, isDocOnServer, KIT_LIMIT_HINT };

@@ -97,15 +97,10 @@ test('шаблон CLAUDE.md: «Журнал: .kit/progress.md», «План в�
   assert.ok(tpl.includes('**Документы** — в `.kit/`'), 'правило «Документы» - про .kit');
   assert.doesNotMatch(tpl, /\.claude\/docs|\.claude\/scripts/, 'старых путей .claude/docs и .claude/scripts в шаблоне нет');
   assert.ok(tpl.includes('в `work/`') && tpl.includes('в `archive/`') && tpl.includes('раздел «Документы» журнала'));
-  // «Крупная задача» — два варианта (47.8а): superpowers по правилам kit / по навыку /kit:matt при «Система Мэтта: да».
-  const big = /^- \*\*Крупная задача\*\* — \{\{([^}]*)\}\}/m.exec(tpl);
-  assert.ok(big, 'строка «Крупная задача» с вариантами');
-  const [sp, matt, ...more] = big[1].split(' | ');
-  assert.equal(more.length, 0, 'вариантов два');
-  assert.ok(sp.startsWith('`superpowers:brainstorming`') && sp.includes('не в `docs/superpowers/`'), 'правило superpowers в «Как работаем»: ' + sp);
-  assert.ok(matt.startsWith('по навыку `/kit:matt` (система Мэтта)') && matt.includes('не пишутся') && !matt.includes('superpowers:'), 'вариант для системы Мэтта: ' + matt);
-  // 47.8ж: в проекте Мэтта ветки и worktree запрещены при любой выкладке — в самом варианте, хвост про автозаливку — отдельно.
-  assert.ok(matt.includes('без веток и worktree при любой выкладке'), 'вариант Мэтта: без веток и worktree');
+  // «Крупная задача» (с 5.0.0 - один вариант, по superpowers): хвост про ветки и автозаливку - отдельными вариантами.
+  const big = /^- \*\*Крупная задача\*\* — (`superpowers:brainstorming`[^{]*)\{\{/m.exec(tpl);
+  assert.ok(big, 'строка «Крупная задача» по superpowers без вариантов');
+  assert.ok(big[1].includes('не в `docs/superpowers/`'), 'правило superpowers в «Как работаем»: ' + big[1]);
   assert.ok(tpl.includes('с разделом «Чек-лист» в начале: строка на задачу `- [ ] N.M — …`'), 'чек-лист задач в плане');
   const rest = tpl.split('upload/docs/').join('').split('docs/superpowers/').join('');
   assert.ok(!rest.includes('docs/'), 'старых путей docs/ в шаблоне нет');
@@ -114,7 +109,7 @@ test('шаблон CLAUDE.md: «Журнал: .kit/progress.md», «План в�
 test('CLAUDE.md: раздел параметров со всеми ключами', () => {
   const v = parseParams(read('CLAUDE.md'));
   assert.ok(v, 'нет раздела «Параметры для агентов»');
-  for (const k of ['режим', 'окружение', 'выкладка', 'прод', 'дев', 'ssh прод', 'ssh дев', 'php на сервере', 'php', 'журнал', 'план выкладки', 'id шага', 'не выкладывать', 'не коммитить', 'секреты', 'удалённый репозиторий', 'система мэтта']) {
+  for (const k of ['режим', 'окружение', 'выкладка', 'прод', 'дев', 'ssh прод', 'ssh дев', 'php на сервере', 'php', 'журнал', 'план выкладки', 'id шага', 'не выкладывать', 'не коммитить', 'секреты', 'удалённый репозиторий', 'версия kit']) {
     assert.ok(k in v, 'нет ключа ' + k);
   }
 });
@@ -192,4 +187,10 @@ test('шаблон CLAUDE.md: без параметров «Код пишет» 
   const how = /^- \*\*Код пишет Claude\.\*\* \{\{(.*)\}\}$/m.exec(md);
   assert.ok(how, 'правило «Код пишет Claude» с вариантами по выкладке');
   for (const variant of how[1].split(' | ')) assert.ok(variant.includes('browser_batch'), 'вариант без browser_batch: ' + variant);
+});
+
+test('spec.md (56.2): в разделе «Дизайн» - напоминание об опоре решений о коде на скиллы', () => {
+  const design = getSection(read('spec.md'), 'Дизайн');
+  assert.ok(design.includes('«(скилл: <имя>)» из `.claude/skills`'), design);
+  assert.ok(design.includes('«(скилл: нет)»'), design);
 });

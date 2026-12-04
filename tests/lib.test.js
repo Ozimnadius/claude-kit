@@ -5,7 +5,7 @@ const path = require('path');
 const { parseParams, splitList, readParams, makeParams } = require('../plugins/kit/scripts/lib/params');
 const { getSection, parseTable } = require('../plugins/kit/scripts/lib/md');
 const { parseRules, matchRules, norm } = require('../plugins/kit/scripts/lib/paths');
-const { kitInfo, resolveProjectDir, serverEnv, KIT_DIR, JOURNAL_DEFAULTS } = require('../plugins/kit/scripts/lib/project');
+const { kitInfo, resolveProjectDir, serverEnv, KIT_DIR, JOURNAL_DEFAULTS, projectRoot } = require('../plugins/kit/scripts/lib/project');
 const { makeProject } = require('./helpers');
 const { ALPHA_CLAUDE_MD, paramsMd, progressMd } = require('./fixtures');
 
@@ -200,4 +200,12 @@ test('serverEnv: «дев» — дев; «прод» и нет параметр�
   assert.equal(serverEnv(makeParams({ 'окружение': 'прод' })), 'прод');
   assert.equal(serverEnv(makeParams({})), 'прод');
   assert.equal(serverEnv(makeParams(null)), 'прод');
+});
+
+// С 5.0.0 (этап 56) - здесь, а не в lib/matt.js: нужна guard-bash.js (раньше) и prod-sync.js, session-start.js.
+test('projectRoot: отрезает хвост .claude/worktrees/<имя> (обе косые), остальное не трогает', () => {
+  assert.equal(projectRoot('C:\\p\\alpha\\.claude\\worktrees\\wt-1'), 'C:\\p\\alpha');
+  assert.equal(projectRoot('C:/p/alpha/.claude/worktrees/wt-1/sub'), 'C:/p/alpha');
+  assert.equal(projectRoot('C:/p/alpha'), 'C:/p/alpha');
+  assert.equal(projectRoot(''), '');
 });
